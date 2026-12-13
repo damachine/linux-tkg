@@ -492,6 +492,21 @@ _set_compiler(){
   echo -e "_compiler='$_compiler'\n_compiler_name='$_compiler_name'\nllvm_opt='$llvm_opt'\n_lto_mode='$_lto_mode'\nstrip_bin='$strip_bin'" >> "$_where"/BIG_UGLY_FROGMINER
 }
 
+_set_ccache_flags() {
+  _ccache_flags=()
+  if [ "$_noccache" = "true" ] || ! command -v ccache > /dev/null; then
+    return 0
+  fi
+  if [ "$_compiler" = "llvm" ]; then
+    _ccache_flags=("CC=ccache clang" "HOSTCC=ccache clang" "HOSTCXX=ccache clang++")
+  else
+    _ccache_flags=('CC=ccache $(CROSS_COMPILE)gcc' "HOSTCC=ccache gcc" "HOSTCXX=ccache g++")
+  fi
+  export CCACHE_SLOPPINESS="file_macro,locale,time_macros"
+  export CCACHE_NOHASHDIR="true"
+  msg2 'Enabled ccache'
+}
+
 _define_kernel_abs_paths() {
 
   _kernel_work_folder_abs="$_where/$_kernel_work_folder/linux-src-git"
@@ -1056,11 +1071,10 @@ _tkg_srcprep() {
   fi
 
   # ccache fix
-  if [ "$_noccache" != "true" ]; then
-    if { [ "$_distro" = "Arch" ] && pacman -Qq ccache &> /dev/null; } || { [ "$_distro" = "Ubuntu" ] && dpkg -l ccache > /dev/null; }; then
-      _disable "GCC_PLUGINS"
-    fi
+  if [[ "$_compiler" = "gcc" && "$_noccache" != "true" ]] && command -v ccache > /dev/null; then
+    _disable "GCC_PLUGINS"
   fi
+
   # Clang LTO
   if [ "$_compiler_name" = "-llvm" ] && [ $_kver -ge 512 ]; then
     if [ "$_lto_mode" = "full" ]; then

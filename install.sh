@@ -116,6 +116,10 @@ if [ "$1" = "install" ] || [ "$1" = "config" ]; then
     _distro_prompt
   fi
 
+  if [ "$_noccache" = "true" ]; then
+    export CCACHE_DISABLE=1
+  fi
+
   # Run init script that is also run in PKGBUILD, it will define some env vars that we will use
   _tkg_initscript
 
@@ -169,14 +173,7 @@ if [ "$1" = "install" ]; then
     fi
   fi
 
-  # ccache
-  if [ "$_noccache" != "true" ] && command -v ccache >/dev/null 2>&1; then
-    export PATH="/usr/lib64/ccache/:/usr/lib/ccache/bin/:$PATH"
-
-    export CCACHE_SLOPPINESS="file_macro,locale,time_macros"
-    export CCACHE_NOHASHDIR="true"
-    msg2 'Enabled ccache'
-  fi
+  _set_ccache_flags
 
   _vanilla_tag=""
   _vanilla_mode && _vanilla_tag="vanilla-"
@@ -218,7 +215,7 @@ if [ "$1" = "install" ]; then
     (
       _run_schedtool
       set -o pipefail
-      time make ${llvm_opt} -j ${_thread_num} bindeb-pkg LOCALVERSION=-${_kernel_flavor} |& tee "$_where/logs/build.log.txt"
+      time make ${llvm_opt} "${_ccache_flags[@]}" -j ${_thread_num} bindeb-pkg LOCALVERSION=-${_kernel_flavor} |& tee "$_where/logs/build.log.txt"
     )
     msg2 "Building successfully finished!"
 
@@ -274,7 +271,7 @@ if [ "$1" = "install" ]; then
     (
       _run_schedtool
       set -o pipefail
-      time make ${llvm_opt} -j ${_thread_num} binrpm-pkg LOCALVERSION="${_extra_ver_str}" |& tee "$_where/logs/build.log.txt"
+      time make ${llvm_opt} "${_ccache_flags[@]}" -j ${_thread_num} binrpm-pkg LOCALVERSION="${_extra_ver_str}" |& tee "$_where/logs/build.log.txt"
     )
     msg2 "Building successfully finished!"
 
@@ -354,12 +351,12 @@ if [ "$1" = "install" ]; then
     (
       _run_schedtool
       set -o pipefail
-      time make ${llvm_opt} -j ${_thread_num} |& tee "$_where/logs/build.log.txt"
+      time make ${llvm_opt} "${_ccache_flags[@]}" -j ${_thread_num} |& tee "$_where/logs/build.log.txt"
 
       rm -f tools/bpf/bpftool/vmlinux.h
       if [[ $_kver -ge 509 && $(scripts/config -s CONFIG_DEBUG_INFO_BTF) = y ]]; then
         msg2 "Generating BPF kernel type header..."
-        CFLAGS= make ${llvm_opt} -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1 |& tee -a "$_where/logs/build.log.txt"
+        CFLAGS= make ${llvm_opt} "${_ccache_flags[@]}" -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1 |& tee -a "$_where/logs/build.log.txt"
       fi
     )
     msg2 "Build successful"

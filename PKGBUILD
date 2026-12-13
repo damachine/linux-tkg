@@ -24,6 +24,11 @@ fi
 
 source "$_where"/BIG_UGLY_FROGMINER
 
+# no ccache if requested
+if [ "$_noccache" = "true" ]; then
+  export CCACHE_DISABLE=1
+fi
+
 _vanilla_tag=""
 _vanilla_mode && _vanilla_tag="vanilla-"
 if [ -n "$_custom_pkgbase" ]; then
@@ -103,13 +108,8 @@ build() {
     _force_all_threads="${MAKEFLAGS}"
   fi
 
-  # ccache
-  if [ "$_noccache" != "true" ] && pacman -Qq ccache &> /dev/null; then
-    export PATH="/usr/lib/ccache/bin/:$PATH"
-    export CCACHE_SLOPPINESS="file_macro,locale,time_macros"
-    export CCACHE_NOHASHDIR="true"
-    msg2 'ccache was found and will be used'
-  fi
+  local -a _ccache_flags
+  _set_ccache_flags
 
   # document the TkG variables
   sed -E 's|^declare -[^ ]* ||g' "$_where"/BIG_UGLY_FROGMINER > "${srcdir}/customization-full.cfg"
@@ -136,11 +136,11 @@ build() {
     export KRUSTFLAGS
 
     set -o pipefail
-    time make ${_force_all_threads} ${llvm_opt} LOCALVERSION= bzImage modules |& tee "$_where/logs/build.log.txt"
+    time make ${_force_all_threads} ${llvm_opt} "${_ccache_flags[@]}" LOCALVERSION= bzImage modules |& tee "$_where/logs/build.log.txt"
 
     if [[ $_kver -ge 509 && $(scripts/config -s CONFIG_DEBUG_INFO_BTF) = y ]]; then
       msg2 "Generating BPF kernel type header..."
-      CFLAGS= make ${llvm_opt} -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1 |& tee -a "$_where/logs/build.log.txt"
+      CFLAGS= make ${llvm_opt} "${_ccache_flags[@]}" -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1 |& tee -a "$_where/logs/build.log.txt"
     fi
   )
 }
