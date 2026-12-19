@@ -1,0 +1,133 @@
+# Clang Propeller feature.
+#
+# Public options:
+#   _llvm_propeller="false"
+#   _llvm_propeller_profile="~/.config/frogminer/tkg-propeller"
+#
+# Build flow:
+#   1. Build an AutoFDO-optimized kernel with its profile source set to "pass2"
+#      and _llvm_propeller="pass1".
+#   2. Boot that kernel, collect perf data, and convert it with create_llvm_prof.
+#   3. Set _llvm_propeller="pass2" and rebuild with the generated profiles.
+#      The expected files are ${prefix}_cc_profile.txt and ${prefix}_ld_profile.txt.
+
+[[ -v _llvm_propeller ]] || _llvm_propeller="false"
+[[ -v _llvm_propeller_profile ]] || _llvm_propeller_profile="~/.config/frogminer/tkg-propeller"
+
+_propeller_enabled() {
+  [[ "${_llvm_propeller,,}" =~ ^(pass1|pass2)$ ]]
+}
+
+_propeller_preflight() {
+  local _resolved_prefix="" _cc_profile="" _ld_profile=""
+
+  if [[ -z "$_llvm_propeller" ]]; then
+    plain "Which Propeller phase do you want to build?"
+    _propeller_prompt_array=(
+      "Disable Propeller (default)"
+      "Pass 1: build a profiling kernel"
+      "Pass 2: build with existing profiles"
+    )
+    _propeller_value_array=("false" "pass1" "pass2")
+
+    _default_index="0"
+    _prompt_from_array "${_propeller_prompt_array[@]}"
+    _llvm_propeller="${_propeller_value_array[$_selected_index]}"
+  else
+    _llvm_propeller="${_llvm_propeller,,}"
+  fi
+
+  if [[ $_llvm_propeller = false ]]; then
+    return 0
+  elif [[ $_llvm_propeller = pass1 || $_llvm_propeller = pass2 ]]; then
+    :
+  elif [[ $_llvm_propeller = true || $_llvm_propeller = yes || $_llvm_propeller = y || $_llvm_propeller = 1 ]]; then
+    _die "Propeller: _llvm_propeller=\"$_llvm_propeller\" is no longer supported. Use \"pass1\" or \"pass2\"."
+  else
+    _die "Invalid _llvm_propeller value \"$_llvm_propeller\". Use \"false\", \"pass1\", or \"pass2\"."
+  fi
+
+  # AutoFDO preflight has already checked the profile and selected LLVM/ThinLTO.
+  if [[ "${_llvm_autofdo:-false}" != "pass2" ]]; then
+    if [[ "$_llvm_propeller" == pass2 || "$_nofallback" == true ]]; then
+      _die "Propeller requires an AutoFDO Pass 2 build with an existing profile."
+    else
+      warning "Propeller requires AutoFDO Pass 2 with an existing profile - disabling Propeller"
+      _llvm_propeller="false"
+      return 0
+    fi
+  fi
+
+  if [[ "$_llvm_propeller" == "pass2" ]]; then
+    _resolve_build_profile _resolved_prefix "$_llvm_propeller_profile"
+    _cc_profile="${_resolved_prefix}_cc_profile.txt"
+    _ld_profile="${_resolved_prefix}_ld_profile.txt"
+    if [[ -z "$_resolved_prefix" ]] || ! _valid_build_profile "$_cc_profile" || ! _valid_build_profile "$_ld_profile"; then
+      _die "Propeller: Pass 2 requires readable, non-empty profiles at ${_resolved_prefix:-<empty prefix>}_{cc,ld}_profile.txt."
+    fi
+    _llvm_propeller_profile="$_resolved_prefix"
+  fi
+
+  if [[ "$_llvm_propeller" == "pass1" ]]; then
+    if [[ "${_debugdisable:-false}" == "true" ]]; then
+      _debugdisable="false"
+      msg2 "Propeller: Pass 1 enabled (forcing _debugdisable=\"false\" for profiling)"
+    fi
+    if [[ "$_STRIP" == "true" ]]; then
+      _STRIP="false"
+      msg2 "Propeller: Pass 1 enabled on AutoFDO (forcing _STRIP=\"false\" for profiling)"
+    else
+      msg2 "Propeller: Pass 1 enabled on AutoFDO"
+    fi
+  else
+    msg2 "Propeller: Pass 2 enabled (using profiles ${_llvm_propeller_profile}_{cc,ld}_profile.txt)"
+  fi
+}
+
+_propeller_finalize_compiler() {
+  printf '_llvm_propeller=%q\n_llvm_propeller_profile=%q\n_STRIP=%q\n' \
+    "$_llvm_propeller" "$_llvm_propeller_profile" "$_STRIP" >> "${_FROGMINER_TARGET:-${_where}/BIG_UGLY_FROGMINER}"
+}
+
+_config_after_localmodconfig_propeller() {
+  if [[ "$_compiler_name" == "-llvm" ]] && _propeller_enabled && _kernel_version_at_least 6 13; then
+    _enable PROPELLER_CLANG
+  else
+    if _propeller_enabled && ! _kernel_version_at_least 6 13; then
+      warning "Propeller requires kernel >= 6.13 - disabling CONFIG_PROPELLER_CLANG"
+    fi
+    _disable PROPELLER_CLANG
+  fi
+}
+
+_config_after_update_propeller() {
+  if ! _propeller_enabled; then
+    if grep -qx 'CONFIG_PROPELLER_CLANG=y' .config; then
+      _die "Disable CONFIG_PROPELLER_CLANG or select a Propeller pass."
+    fi
+    return 0
+  fi
+  if [[ "$_llvm_autofdo" != pass2 ]]; then
+    _die "Propeller requires AutoFDO Pass 2."
+  fi
+  if ! grep -q '^CONFIG_PROPELLER_CLANG=y$' .config; then
+    _die "Propeller could not enable CONFIG_PROPELLER_CLANG. Kernel >= 6.13 and Clang >= 19 are required."
+  fi
+  local _lld_version
+  _lld_version="$(scripts/config -s LLD_VERSION)"
+  if [[ ! "$_lld_version" =~ ^[0-9]+$ ]] || (( _lld_version < 190000 )); then
+    _die "Propeller requires LLD >= 19."
+  fi
+}
+
+_build_make_flags_propeller() {
+  if [[ "$_llvm_propeller" != "pass2" ]]; then
+    _kernel_profile_flags+=("CLANG_PROPELLER_PROFILE_PREFIX=")
+    return 0
+  fi
+  local _profile="$_llvm_propeller_profile"
+
+  msg2 "Propeller: using profile path $_profile"
+  _stage_build_profile _profile propeller _cc_profile.txt _ld_profile.txt
+  _kernel_profile_flags+=("CLANG_PROPELLER_PROFILE_PREFIX=$_profile")
+}

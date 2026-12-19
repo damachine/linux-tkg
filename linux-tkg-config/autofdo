@@ -1,0 +1,185 @@
+# Clang AutoFDO feature.
+#
+# Public options:
+#   _llvm_autofdo="false"
+#   _llvm_autofdo_profile="~/.config/frogminer/tkg.afdo"
+#
+# Build flow:
+#   1. Set _llvm_autofdo="pass1" for a profiling build.
+#   2. Boot the profiling kernel, collect perf data, and convert it with llvm-profgen.
+#   3. Set _llvm_autofdo="pass2" and rebuild with the profile.
+
+[[ -v _llvm_autofdo ]] || _llvm_autofdo="false"
+[[ -v _llvm_autofdo_profile ]] || _llvm_autofdo_profile="~/.config/frogminer/tkg.afdo"
+
+_autofdo_enabled() {
+  [[ "${_llvm_autofdo,,}" =~ ^(pass1|pass2)$ ]]
+}
+
+_autofdo_preflight() {
+  local _resolved_path=""
+  local _requested_propeller="${_llvm_propeller:-}"
+
+  if [[ -z "$_llvm_autofdo" ]]; then
+    plain "Which AutoFDO phase do you want to build?"
+    _autofdo_prompt_array=(
+      "Disable AutoFDO (default)"
+      "Pass 1: build a profiling kernel"
+      "Pass 2: build with an existing profile"
+    )
+    _autofdo_value_array=("false" "pass1" "pass2")
+
+    _default_index="0"
+    _prompt_from_array "${_autofdo_prompt_array[@]}"
+    _llvm_autofdo="${_autofdo_value_array[$_selected_index]}"
+  else
+    _llvm_autofdo="${_llvm_autofdo,,}"
+  fi
+
+  if [[ $_llvm_autofdo = false ]]; then
+    return 0
+  elif [[ $_llvm_autofdo = pass1 || $_llvm_autofdo = pass2 ]]; then
+    :
+  elif [[ $_llvm_autofdo = true || $_llvm_autofdo = yes || $_llvm_autofdo = y || $_llvm_autofdo = 1 ]]; then
+    _die "AutoFDO: _llvm_autofdo=\"$_llvm_autofdo\" is no longer supported. Use \"pass1\" or \"pass2\"."
+  else
+    _die "Invalid _llvm_autofdo value \"$_llvm_autofdo\". Use \"false\", \"pass1\", or \"pass2\"."
+  fi
+
+  if ! _kernel_version_at_least 6 13; then
+    if [[ "$_llvm_autofdo" == pass2 || "${_requested_propeller,,}" == pass2 || "${_nofallback:-false}" == true ]]; then
+      _die "AutoFDO requires kernel >= 6.13."
+    else
+      warning "AutoFDO requires kernel >= 6.13 - disabling AutoFDO and Propeller"
+      _llvm_autofdo="false"
+      _llvm_propeller="false"
+      return 0
+    fi
+  fi
+
+  if [[ "$_llvm_autofdo" == "pass1" ]]; then
+    if [[ "${_requested_propeller,,}" == pass2 ]]; then
+      _die "Propeller Pass 2 requires AutoFDO Pass 2."
+    fi
+    if [[ -n "$_requested_propeller" && "${_requested_propeller,,}" != "false" ]]; then
+      warning "AutoFDO: Pass 1 ignores _llvm_propeller=\"$_requested_propeller\" - disabling Propeller"
+    fi
+    _llvm_propeller="false"
+  fi
+
+  if [[ "$_llvm_autofdo" == "pass2" ]]; then
+    _resolve_build_profile _resolved_path "$_llvm_autofdo_profile"
+    if ! _valid_build_profile "$_resolved_path"; then
+      _die "AutoFDO: Pass 2 requires a readable, non-empty profile at ${_resolved_path:-<empty path>}."
+    fi
+    _llvm_autofdo_profile="$_resolved_path"
+  fi
+
+  if [[ "$_compiler" != "llvm" ]]; then
+    if [ "$_nofallback" = "true" ]; then
+      _die "AutoFDO (_llvm_autofdo=\"$_llvm_autofdo\") requires the LLVM compiler (_compiler=\"llvm\"). Exiting."
+    else
+      plain "AutoFDO requires Clang/LLVM. Would you like to use Clang/LLVM for this build?"
+      _compiler_array_text=(
+        "Yes: switch to Clang/LLVM and keep AutoFDO enabled"
+        "No: keep current compiler selection and disable AutoFDO"
+      )
+      if [[ "$_llvm_autofdo" == pass2 ]]; then
+        _compiler_array_text[1]="No: abort the build"
+      fi
+      _compiler_array=("llvm" "keep")
+
+      _default_index="0"
+      _prompt_from_array "${_compiler_array_text[@]}"
+
+      if [ "${_compiler_array[$_selected_index]}" = "llvm" ]; then
+        _compiler="llvm"
+      elif [[ "$_llvm_autofdo" == pass2 ]]; then
+        _die "AutoFDO Pass 2 requires LLVM."
+      else
+        warning "Disabling AutoFDO because LLVM was not selected"
+        _llvm_autofdo="false"
+        return 0
+      fi
+    fi
+  fi
+
+  _lto_mode="${_lto_mode:-}"
+  if [[ "${_lto_mode,,}" != "thin" ]]; then
+    warning "TkG uses ThinLTO for AutoFDO and Propeller - setting _lto_mode=\"thin\""
+  fi
+  _lto_mode="thin"
+
+  if [[ "$_llvm_autofdo" == "pass1" ]]; then
+    if [[ "${_debugdisable:-false}" == "true" ]]; then
+      _debugdisable="false"
+      msg2 "AutoFDO: Pass 1 enabled (forcing _debugdisable=\"false\" for profiling)"
+    fi
+    if [[ "$_STRIP" == "true" ]]; then
+      _STRIP="false"
+      msg2 "AutoFDO: Pass 1 enabled (forcing _STRIP=\"false\" for profiling)"
+    else
+      msg2 "AutoFDO: Pass 1 enabled"
+    fi
+  else
+    msg2 "AutoFDO: Pass 2 enabled (using profile $_llvm_autofdo_profile)"
+  fi
+}
+
+_autofdo_finalize_compiler() {
+  printf '_llvm_autofdo=%q\n_llvm_autofdo_profile=%q\n_STRIP=%q\n' \
+    "$_llvm_autofdo" "$_llvm_autofdo_profile" "$_STRIP" >> "${_FROGMINER_TARGET:-${_where}/BIG_UGLY_FROGMINER}"
+}
+
+_staging_patches_autofdo() {
+  [[ "$_llvm_autofdo" == "pass2" ]] || return 0
+
+  tkgpatch="$srcdir/0016-autofdo.patch"
+  [[ -f "$tkgpatch" ]] || return 0
+  grep -qF -- '-fno-sample-profile-use-profi' scripts/Makefile.autofdo && return 0
+
+  _msg="Disabling Profi for LLVM AutoFDO"
+  _tkg_patcher
+}
+
+_config_after_localmodconfig_autofdo() {
+  if [[ "$_compiler_name" == "-llvm" ]] && _autofdo_enabled && _kernel_version_at_least 6 13; then
+    _enable AUTOFDO_CLANG
+  else
+    if _autofdo_enabled && ! _kernel_version_at_least 6 13; then
+      warning "AutoFDO requires kernel >= 6.13 - disabling CONFIG_AUTOFDO_CLANG"
+    fi
+    _disable AUTOFDO_CLANG
+  fi
+}
+
+_config_after_update_autofdo() {
+  if ! _autofdo_enabled; then
+    if grep -qx 'CONFIG_AUTOFDO_CLANG=y' .config; then
+      _die "Disable CONFIG_AUTOFDO_CLANG or select an AutoFDO pass."
+    fi
+    return 0
+  fi
+  if [[ ( "${KCONFIG_CONFIG:-.config}" != .config && ! "$KCONFIG_CONFIG" -ef .config ) ||
+        ! "${KBUILD_OUTPUT:-.}" -ef . ]]; then
+    _die "AutoFDO requires Kbuild to use the prepared worktree and its .config."
+  fi
+  if ! grep -q '^CONFIG_LTO_CLANG_THIN=y$' .config; then
+    _die "AutoFDO requires CONFIG_LTO_CLANG_THIN in the final configuration."
+  fi
+  if ! grep -q '^CONFIG_AUTOFDO_CLANG=y$' .config; then
+    _die "AutoFDO could not enable CONFIG_AUTOFDO_CLANG. Kernel >= 6.13 and Clang >= 17 are required."
+  fi
+}
+
+_build_make_flags_autofdo() {
+  if [[ "$_llvm_autofdo" != "pass2" ]]; then
+    _kernel_profile_flags+=("CLANG_AUTOFDO_PROFILE=")
+    return 0
+  fi
+  local _profile="$_llvm_autofdo_profile"
+
+  msg2 "AutoFDO: using profile $_profile"
+  _stage_build_profile _profile autofdo.afdo ''
+  _kernel_profile_flags+=("CLANG_AUTOFDO_PROFILE=$_profile")
+}
