@@ -1,0 +1,140 @@
+# Clang AutoFDO feature.
+
+_autofdo_enabled() {
+  [[ "${_autofdo_mode:-off}" != off ]]
+}
+
+_valid_autofdo_profile() {
+  _valid_build_profile "$1" && _profile_clang_accepts "-fprofile-sample-use=$1"
+}
+
+_autofdo_preflight() {
+  local _requested="${_llvm_autofdo:-false}"
+  _requested="${_requested,,}"
+
+  _autofdo_mode=off
+  if [[ "$_requested" == false ]]; then
+    return 0
+  elif [[ "$_requested" != true ]]; then
+    _die "Invalid _llvm_autofdo value \"$_llvm_autofdo\". Use \"true\" or \"false\"."
+  fi
+
+  if ! _kernel_version_at_least 6 13; then
+    if [[ "${_nofallback:-false}" == true ]]; then
+      _die "AutoFDO requires kernel >= 6.13."
+    fi
+    warning "AutoFDO requires kernel >= 6.13 - disabling AutoFDO"
+    return 0
+  fi
+
+  if [[ "$_compiler" != "llvm" ]]; then
+    if [ "$_nofallback" = "true" ]; then
+      _die "AutoFDO (_llvm_autofdo=\"$_llvm_autofdo\") requires the LLVM compiler (_compiler=\"llvm\"). Exiting."
+    else
+      plain "AutoFDO requires Clang/LLVM. Would you like to use Clang/LLVM for this build?"
+      _compiler_array_text=(
+        "Yes: switch to Clang/LLVM and keep AutoFDO enabled"
+        "No: keep current compiler selection and disable AutoFDO"
+      )
+      _compiler_array=("llvm" "keep")
+
+      _default_index="0"
+      _prompt_from_array "${_compiler_array_text[@]}"
+
+      if [ "${_compiler_array[$_selected_index]}" = "llvm" ]; then
+        _compiler="llvm"
+      else
+        warning "Disabling AutoFDO because LLVM was not selected"
+        return 0
+      fi
+    fi
+  fi
+
+  _lto_mode="${_lto_mode:-}"
+  if [[ "${_lto_mode,,}" != "thin" ]]; then
+    warning "TkG uses ThinLTO for AutoFDO and Propeller - setting _lto_mode=\"thin\""
+  fi
+  _lto_mode="thin"
+  _autofdo_mode=training
+}
+
+_autofdo_finalize_compiler() {
+  printf '_autofdo_mode=%q\n' "$_autofdo_mode" >> "${_FROGMINER_TARGET:-${_where}/BIG_UGLY_FROGMINER}"
+}
+
+_select_build_profiles_autofdo() {
+  _autofdo_enabled || return 0
+  local _resolved_path
+
+  _resolve_build_profile _resolved_path "$_llvm_autofdo_profile"
+  if _valid_autofdo_profile "$_resolved_path"; then
+    _autofdo_mode=optimized
+    _llvm_autofdo_profile="$_resolved_path"
+    msg2 "AutoFDO: optimized build using $_llvm_autofdo_profile"
+    return 0
+  fi
+
+  _autofdo_mode=training
+  _debugdisable=false
+  _STRIP=false
+  msg2 "AutoFDO: no usable sample profile at ${_resolved_path:-<empty path>} - building for training"
+}
+
+_save_build_profiles_autofdo() {
+  printf '_autofdo_mode=%q\n_llvm_autofdo_profile=%q\n_debugdisable=%q\n_STRIP=%q\n' \
+    "$_autofdo_mode" "$_llvm_autofdo_profile" "$_debugdisable" "$_STRIP" >> "${_FROGMINER_TARGET:-${_where}/BIG_UGLY_FROGMINER}"
+}
+
+_staging_patches_autofdo() {
+  [[ "$_autofdo_mode" == optimized ]] || return 0
+
+  tkgpatch="$srcdir/0016-autofdo.patch"
+  [[ -f "$tkgpatch" ]] || return 0
+  grep -qF -- '-fno-sample-profile-use-profi' scripts/Makefile.autofdo && return 0
+
+  _msg="Disabling Profi for LLVM AutoFDO"
+  _tkg_patcher
+}
+
+_config_after_localmodconfig_autofdo() {
+  if [[ "$_compiler_name" == "-llvm" ]] && _autofdo_enabled && _kernel_version_at_least 6 13; then
+    _enable AUTOFDO_CLANG
+  else
+    if _autofdo_enabled && ! _kernel_version_at_least 6 13; then
+      warning "AutoFDO requires kernel >= 6.13 - disabling CONFIG_AUTOFDO_CLANG"
+    fi
+    _disable AUTOFDO_CLANG
+  fi
+}
+
+_config_after_update_autofdo() {
+  if ! _autofdo_enabled; then
+    if grep -qx 'CONFIG_AUTOFDO_CLANG=y' .config; then
+      _die "Disable CONFIG_AUTOFDO_CLANG or enable AutoFDO in customization.cfg."
+    fi
+    return 0
+  fi
+  if [[ ( "${KCONFIG_CONFIG:-.config}" != .config && ! "$KCONFIG_CONFIG" -ef .config ) ||
+        ! "${KBUILD_OUTPUT:-.}" -ef . ]]; then
+    _die "AutoFDO requires Kbuild to use the prepared worktree and its .config."
+  fi
+  if ! grep -q '^CONFIG_LTO_CLANG_THIN=y$' .config; then
+    _die "AutoFDO requires CONFIG_LTO_CLANG_THIN in the final configuration."
+  fi
+  if ! grep -q '^CONFIG_AUTOFDO_CLANG=y$' .config; then
+    _die "AutoFDO could not enable CONFIG_AUTOFDO_CLANG. Kernel >= 6.13 and Clang >= 17 are required."
+  fi
+}
+
+_build_make_flags_autofdo() {
+  if [[ "$_autofdo_mode" != optimized ]]; then
+    _kernel_profile_flags+=("CLANG_AUTOFDO_PROFILE=")
+    return 0
+  fi
+  local _profile="$_llvm_autofdo_profile"
+
+  msg2 "AutoFDO: using profile $_profile"
+  _stage_build_profile _profile autofdo.afdo ''
+  _valid_autofdo_profile "$_profile" || _die "AutoFDO: the staged sample profile is invalid."
+  _kernel_profile_flags+=("CLANG_AUTOFDO_PROFILE=$_profile")
+}

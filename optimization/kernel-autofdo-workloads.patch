@@ -1,0 +1,111 @@
+From 2df36d4cad1ba36b76ad1c96da66305b47159438 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Christian=20K=C3=BChn?= <damachin3@proton.me>
+Date: Thu, 24 Dec 2026 00:20:53 +0100
+Subject: [PATCH] Expose preset workloads through a workload-only command for
+ Propeller.
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Based on hellsgod/hC-autofdo.
+
+Signed-off-by: Christian Kühn <damachin3@proton.me>
+---
+ autofdo.sh           | 26 +++++++++++++++++++++-----
+ scripts/workloads.sh |  2 ++
+ 2 files changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/autofdo.sh b/autofdo.sh
+index 1720c1c..ef8c9c6 100755
+--- a/autofdo.sh
++++ b/autofdo.sh
+@@ -71,7 +71,7 @@ if [[ ${1:-} == multi-compare ]]; then
+  shift
+  exec python3 "$BASE/scripts/multi_compare.py" "$@"
+ fi
+-source "$BASE/scripts/workloads.sh"
++source "${TKG_AUTOFDO_OVERLAY:-$BASE}/scripts/workloads.sh"
+ source "$BASE/scripts/idle_poll.sh"
+ source "$BASE/scripts/gaming.sh"
+ # Keep the existing weight, conversion and analysis order independent of recording.
+@@ -198,7 +198,7 @@ if [[ $cmd == dependencies || $cmd == _dependencies || $cmd == install-deps ]];
+  export DESKTOP_ENABLE_VULKAN DESKTOP_ENABLE_OPENGL GAMING_MODE UE5_DIR UE5_RESOLUTION
+  exec python3 -I "$BASE/scripts/dependencies.py" "$cmd" "$@"
+ fi
+-if [[ $cmd == all || $cmd == check || ( $cmd == record && $# == 1 ) ]]; then
++if [[ $cmd == all || $cmd == check || $cmd == workloads || ( $cmd == record && $# == 1 ) ]]; then
+  apply_preset "${requested_preset:-balanced}"
+  if [[ $PRESET == development-release ]]; then
+   RELEASE_BALANCED_WEIGHTS=$(source "$BASE/presets/balanced.conf"; echo "$WEIGHT_KERNEL $WEIGHT_LLVM $WEIGHT_SCHBENCH $WEIGHT_DESKTOP $WEIGHT_GAMING")
+@@ -206,12 +206,12 @@ if [[ $cmd == all || $cmd == check || ( $cmd == record && $# == 1 ) ]]; then
+  resolve_settings
+  select_names
+  if active desktop; then desktop_resolve; desktop_session_check; fi
+- if [[ $cmd != check && ${HC_AUTOFDO_INHIBITED:-0} != 1 ]]; then
++ if [[ $cmd != check && $cmd != workloads && ${HC_AUTOFDO_INHIBITED:-0} != 1 ]]; then
+   exec 9>&-
+   exec python3 "$BASE/scripts/inhibit.py" "$BASE/autofdo.sh" "${original_args[@]}"
+  fi
+  game_plan
+-elif [[ -n $requested_preset && $cmd != merge ]]; then die 'Preset override only for new runs, check or merge'; fi
++elif [[ -n $requested_preset && $cmd != merge && $cmd != workloads ]]; then die 'Preset override only for new runs, check or merge'; fi
+ id_file(){ readelf -n "$1" | awk '/Build ID:/ {print $3}'; }
+ check_kernel(){
+  [[ -z $EXPECTED_KERNEL_SUFFIX || $(uname -r) == *"$EXPECTED_KERNEL_SUFFIX" ]] || die "Wrong kernel: $(uname -r)"
+@@ -241,6 +241,11 @@ check(){
+  passed "Running kernel matches the image and contains debug information"
+  [[ -x $LLVM_DIR/bin/llvm-profgen && -x $LLVM_DIR/bin/llvm-profdata ]] || die 'Missing LLVM tools'
+  passed "LLVM profile conversion and merging tools"
++ check_workloads
++ echo 'Preflight passed (privileged branch-stack test runs before recording).'
++}
++check_workloads(){
++ local schpath
+  if active kernel; then
+   command -v makepkg >/dev/null && [[ -x /usr/bin/time && -f $KERNEL_ROOT/$KERNEL_VARIANT/PKGBUILD ]] || die 'Missing kernel build requirements'
+   space "$BUILD_ROOT" "$MIN_TMP_GIB"
+@@ -275,9 +280,20 @@ check(){
+  fi
+  space "$BASE" "$MIN_FREE_GIB"
+  passed "Run directory has at least $MIN_FREE_GIB GiB free"
+- echo 'Preflight passed (privileged branch-stack test runs before recording).'
+ }
+ if [[ $cmd == check ]]; then check "$VMLINUX"; exit; fi
++if [[ $cmd == workloads ]]; then
++ (( $# == 0 )) || die 'Expected workloads [--preset NAME]'
++ check_workloads
++ RUN="$TKG_AUTOFDO_OVERLAY/run"
++ mkdir -p "$RUN/logs"
++ for n in "${RECORD_ORDER[@]}"; do
++  active "$n" || continue
++  echo "Workload: $n"
++  record_workload "$n" workload
++ done
++ exit
++fi
+ new_run(){
+  check "$VMLINUX"
+  RUN=$(mktemp -d "$BASE/runs/$(uname -r)_$(date +%Y%m%d-%H%M%S).XXXXXX")
+diff --git a/scripts/workloads.sh b/scripts/workloads.sh
+index eb6b72b..88310e0 100644
+--- a/scripts/workloads.sh
++++ b/scripts/workloads.sh
+@@ -14,6 +14,7 @@ record_workload() {
+  period=PERIOD_$period; period=${!period}
+  local out="$RUN/perf/perf-$n.data.partial"
+  local -a cmd=(perf record "$PERF_EVENT_OPTION" "$PERF_EVENT" -a -N -b -c "$period" -o "$out" --)
++ if [[ ${2:-} == workload ]]; then cmd=(); fi
+  case $n in
+  kernel)
+   tmp=$(mktemp -d "$BUILD_ROOT/autofdo-build.XXXXXXXX")
+@@ -43,6 +44,7 @@ record_workload() {
+   gaming_workload run "${cmd[@]}" || return 1
+   [[ -f $marker ]] || { echo "Gaming workload did not complete" >&2; return 1; };;
+  esac
++ [[ ${2:-} != workload ]] || return 0
+  [[ -s $out ]] || return 1; mv -- "$out" "$RUN/perf/perf-$n.data"
+ }
+ 
+-- 
+2.98.0
+

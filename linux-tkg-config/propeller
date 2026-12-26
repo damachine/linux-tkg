@@ -1,0 +1,119 @@
+# Clang Propeller feature.
+
+_propeller_enabled() {
+  [[ "${_propeller_mode:-off}" != off ]]
+}
+
+_valid_propeller_profile_files() {
+  local _cc_profile="${1}_cc_profile.txt" _ld_profile="${1}_ld_profile.txt"
+
+  [[ -n "$1" && -f "$_cc_profile" && -r "$_cc_profile" && -s "$_cc_profile" &&
+                -f "$_ld_profile" && -r "$_ld_profile" && -s "$_ld_profile" ]] || return 1
+  LC_ALL=C grep -IqE '^[[:blank:]]*[^#[:space:]][^[:space:]]*[[:space:]]*$' "$_ld_profile" || return 1
+
+  # Clang skips block records for functions outside the current translation unit.
+  LC_ALL=C awk '
+    /^(![^![:space:]]|f[[:blank:]]+[^[:space:]])/ { function_record = 1 }
+    /^(!!|c[[:blank:]])/ {
+      sub(/^(!!|c)[[:blank:]]*/, "")
+      if ($0 !~ /^[0-9]+(\.[0-9]+)?([[:blank:]]+[0-9]+(\.[0-9]+)?)*[[:space:]]*$/) exit 1
+    }
+    END { if (!function_record) exit 1 }
+  ' "$_cc_profile"
+}
+
+_valid_propeller_profiles() {
+  _valid_propeller_profile_files "$1" && _profile_clang_accepts "-fbasic-block-sections=list=${1}_cc_profile.txt"
+}
+
+_propeller_profiles_current() {
+  [[ ! "$2" -nt "${1}_cc_profile.txt" && ! "$2" -nt "${1}_ld_profile.txt" ]]
+}
+
+_select_build_profiles_propeller() {
+  local _requested="${_llvm_propeller:-false}" _resolved_prefix
+  _requested="${_requested,,}"
+
+  _propeller_mode=off
+  if [[ "$_requested" == false ]]; then
+    return 0
+  elif [[ "$_requested" != true ]]; then
+    _die "Invalid _llvm_propeller value \"$_llvm_propeller\". Use \"true\" or \"false\"."
+  fi
+
+  if [[ "${_autofdo_mode:-off}" != optimized ]]; then
+    if [[ "$_autofdo_mode" == training ]]; then
+      msg2 "Propeller: waiting for the AutoFDO profile"
+    elif [[ "${_nofallback:-false}" == true ]]; then
+      _die "Propeller requires an AutoFDO-optimized build with a usable profile."
+    else
+      warning "Propeller requires AutoFDO to be enabled"
+    fi
+    return 0
+  fi
+
+  _resolve_build_profile _resolved_prefix "$_llvm_propeller_profile"
+  if _propeller_profiles_current "$_resolved_prefix" "${_llvm_autofdo_profile:?}" &&
+      _valid_propeller_profiles "$_resolved_prefix"; then
+    _propeller_mode=optimized
+    _llvm_propeller_profile="$_resolved_prefix"
+    msg2 "Propeller: optimized build using ${_llvm_propeller_profile}_{cc,ld}_profile.txt"
+    return 0
+  fi
+
+  _propeller_mode=training
+  _debugdisable=false
+  _STRIP=false
+  msg2 "Propeller: no usable profiles for this AutoFDO profile - building for training"
+}
+
+_save_build_profiles_propeller() {
+  printf '_propeller_mode=%q\n_llvm_propeller_profile=%q\n' \
+    "$_propeller_mode" "$_llvm_propeller_profile" >> "${_FROGMINER_TARGET:-${_where}/BIG_UGLY_FROGMINER}"
+}
+
+_config_after_localmodconfig_propeller() {
+  if [[ "$_compiler_name" == "-llvm" ]] && _propeller_enabled && _kernel_version_at_least 6 13; then
+    _enable PROPELLER_CLANG
+  else
+    if _propeller_enabled && ! _kernel_version_at_least 6 13; then
+      warning "Propeller requires kernel >= 6.13 - disabling CONFIG_PROPELLER_CLANG"
+    fi
+    _disable PROPELLER_CLANG
+  fi
+}
+
+_config_after_update_propeller() {
+  if ! _propeller_enabled; then
+    if grep -qx 'CONFIG_PROPELLER_CLANG=y' .config; then
+      _die "Disable CONFIG_PROPELLER_CLANG or enable Propeller in customization.cfg."
+    fi
+    return 0
+  fi
+  if [[ "$_autofdo_mode" != optimized ]]; then
+    _die "Propeller requires an AutoFDO-optimized build."
+  fi
+  if ! grep -q '^CONFIG_PROPELLER_CLANG=y$' .config; then
+    _die "Propeller could not enable CONFIG_PROPELLER_CLANG. Kernel >= 6.13 and Clang >= 19 are required."
+  fi
+  local _lld_version
+  _lld_version="$(scripts/config -s LLD_VERSION)"
+  if [[ ! "$_lld_version" =~ ^[0-9]+$ ]] || (( _lld_version < 190000 )); then
+    _die "Propeller requires LLD >= 19."
+  fi
+}
+
+_build_make_flags_propeller() {
+  if [[ "$_propeller_mode" != optimized ]]; then
+    _kernel_profile_flags+=("CLANG_PROPELLER_PROFILE_PREFIX=")
+    return 0
+  fi
+  local _profile="$_llvm_propeller_profile"
+
+  msg2 "Propeller: using profile path $_profile"
+  _stage_build_profile _profile propeller _cc_profile.txt _ld_profile.txt
+  _propeller_profiles_current "$_profile" "${_build_profile_dir:?}/autofdo.afdo" ||
+    _die "Propeller: AutoFDO profile is newer than the Propeller profiles."
+  _valid_propeller_profiles "$_profile" || _die "Propeller: the staged profiles are invalid."
+  _kernel_profile_flags+=("CLANG_PROPELLER_PROFILE_PREFIX=$_profile")
+}
