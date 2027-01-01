@@ -491,6 +491,20 @@ _set_compiler(){
 
   _set_compiler_path
 
+  if [[ -n "${CUSTOM_PAHOLE_PATH:-}" ]]; then
+    local _pahole="${CUSTOM_PAHOLE_PATH%/}/bin/pahole"
+    [[ "$_pahole" == /* ]] || _pahole="$_where/$_pahole"
+    if [[ "$_pahole" == *[[:space:]]* ]]; then
+      _die "Kbuild requires a pahole path without whitespace: $_pahole"
+    fi
+    if [[ ! -f "$_pahole" || ! -x "$_pahole" ]] || ! "$_pahole" --version >/dev/null; then
+      _die "Could not run the custom pahole at $_pahole."
+    fi
+
+    msg2 "Using custom pahole: $_pahole"
+    BUILD_FLAGS+=("PAHOLE=$_pahole")
+  fi
+
   printf '%s\n' \
     "_compiler='$_compiler'" \
     "_compiler_name='$_compiler_name'" \
@@ -915,6 +929,15 @@ _tkg_srcprep() {
   if [ "$_misc_adds" = "true" ]; then
     tkgpatch="$srcdir/0012-misc-additions.patch"
     _msg="Applying misc additions patch" && _tkg_patcher
+  fi
+
+  # The v1.32 version string does not identify builds with the merged-CU fixes.
+  if [[ "${CUSTOM_PAHOLE_PATH:-}" == . ]] &&
+     sha256sum --check --status <<< "365bdb4e676a9900bf69e2cee294623730469643a515fbc357d9b7d016dff45c  $_where/bin/pahole"; then
+    tkgpatch="$_where/linux-tkg-patches/$_basekernel/0012-rust-lto-btf.patch"
+    if git apply --check "$tkgpatch" 2>/dev/null; then
+      _msg="Allowing Rust with LTO and BTF" && _tkg_patcher
+    fi
   fi
 
   _msg="Applying patches for WRITE_WATCH support in Wine"
