@@ -1,0 +1,27 @@
+# Transparent Hugepages.
+#
+# Public options:
+#   _hugepage=""
+
+[[ -v _hugepage ]] || _hugepage=""
+
+_config_after_lto_hugepages() {
+  if [ -n "$_hugepage" ]; then
+    if [[ $_hugepage = always ]]; then
+      _enable "TRANSPARENT_HUGEPAGE" "TRANSPARENT_HUGEPAGE_ALWAYS"
+      _disable "TRANSPARENT_HUGEPAGE_MADVISE" "TRANSPARENT_HUGEPAGE_NEVER"
+    elif [[ $_hugepage = madvise ]]; then
+      _enable "TRANSPARENT_HUGEPAGE" "TRANSPARENT_HUGEPAGE_MADVISE"
+      _disable "TRANSPARENT_HUGEPAGE_ALWAYS" "TRANSPARENT_HUGEPAGE_NEVER"
+    elif [[ $_hugepage = never ]]; then
+      _enable "TRANSPARENT_HUGEPAGE" "TRANSPARENT_HUGEPAGE_NEVER"
+      _disable "TRANSPARENT_HUGEPAGE_ALWAYS" "TRANSPARENT_HUGEPAGE_MADVISE"
+    else
+      warning "Transparent Hugepages value '${_hugepage}' is invalid; expected 'always', 'madvise' or 'never'"
+      if [ "$_nofallback" = "true" ]; then
+        _die "Since _nofallback is enabled, exiting..."
+      fi
+      warning "Keeping the current Transparent Hugepages config"
+    fi
+  fi
+}

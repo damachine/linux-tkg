@@ -1,0 +1,38 @@
+name: Sync upstream master
+
+on:
+  schedule:
+    - cron: '37 6,18 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    if: github.repository == 'damachine/linux-tkg'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fast-forward master from upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git init --bare "$RUNNER_TEMP/upstream-sync.git"
+          cd "$RUNNER_TEMP/upstream-sync.git"
+          gh auth setup-git --hostname github.com
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags origin refs/heads/master:refs/heads/fork-master
+          git fetch --no-tags https://github.com/Frogging-Family/linux-tkg.git \
+            refs/heads/master:refs/heads/upstream-master
+          counts=$(git rev-list --left-right --count fork-master...upstream-master)
+          read -r ahead behind <<< "$counts"
+
+          echo "Fork master is $ahead commit(s) ahead and $behind commit(s) behind upstream master." >> "$GITHUB_STEP_SUMMARY"
+          if (( ahead > 0 && behind > 0 )); then
+            echo "::error::Fork master has diverged from upstream master."
+            exit 1
+          fi
+          if (( behind > 0 )); then
+            git push origin refs/heads/upstream-master:refs/heads/master
+            echo "Fast-forwarded fork master to upstream master." >> "$GITHUB_STEP_SUMMARY"
+          fi

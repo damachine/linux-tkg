@@ -1,0 +1,85 @@
+--- a/autofdo.sh
++++ b/autofdo.sh
+@@ -32,7 +32,7 @@
+  shift
+  exec python3 "$BASE/scripts/multi_compare.py" "$@"
+ fi
+-source "$BASE/scripts/workloads.sh"
++source "${TKG_AUTOFDO_OVERLAY:-$BASE}/scripts/workloads.sh"
+ BUILTINS=(kernel llvm schbench desktop gaming)
+ EXTERNAL_NAMES=()
+ NAMES=()
+@@ -105,14 +105,14 @@
+  done
+  exit
+ fi
+-if [[ $cmd == all || $cmd == check || ( $cmd == record && $# == 1 ) ]]; then
++if [[ $cmd == all || $cmd == check || $cmd == workloads || ( $cmd == record && $# == 1 ) ]]; then
+  apply_preset "${requested_preset:-balanced}"
+  if [[ $PRESET == development-release ]]; then
+   RELEASE_BALANCED_WEIGHTS=$(source "$BASE/presets/balanced.conf"; echo "$WEIGHT_KERNEL $WEIGHT_LLVM $WEIGHT_SCHBENCH $WEIGHT_DESKTOP $WEIGHT_GAMING")
+  fi
+  resolve_settings
+  select_names
+-elif [[ -n $requested_preset && $cmd != merge ]]; then die 'Preset override only for new runs, check or merge'; fi
++elif [[ -n $requested_preset && $cmd != merge && $cmd != workloads ]]; then die 'Preset override only for new runs, check or merge'; fi
+ case $cmd in help|-h|--help) echo 'Usage: autofdo.sh --version | [tui] | report RUN_OR_COMPARISON [--redact] [--output FILE] | check | all | resume RUN | record WORKLOAD [RUN] | convert RUN | analyze RUN | profile-stats RUN | subsystems RUN | merge-machines (RUN RUN ... [--preset NAME | --workload NAME] | --headless RUN ... --gaming RUN ...) --output DIR [--weights W ...] | compare RUN_A RUN_B --output DIR [--preset NAME] | multi-compare RUN RUN [RUN ...] --output DIR [--preset NAME] [--min-weight PCT] | merge RUN [--preset NAME] (new runs/check also accept --preset NAME; default balanced; development-release creates two profiles)'; exit;; esac
+ id_file(){ readelf -n "$1" | awk '/Build ID:/ {print $3}'; }
+ check_kernel(){
+@@ -124,11 +124,16 @@
+ }
+ space(){ local avail; avail=$(df -Pk "$1" | awk 'END{print $4}'); (( avail >= $2*1024*1024 )) || die "Insufficient space: $1 (need $2 GiB)"; }
+ check(){
+- local c n
++ local c
+  for c in perf python3 readelf sudo sysctl; do command -v "$c" >/dev/null || die "Missing $c"; done
+  python3 -c "import dbus" >/dev/null 2>&1 || die "Missing python-dbus (required for run inhibition)"
+  check_kernel "$1"
+  [[ -x $LLVM_DIR/bin/llvm-profgen && -x $LLVM_DIR/bin/llvm-profdata ]] || die 'Missing LLVM tools'
++ check_workloads
++ echo 'Preflight passed (privileged branch-stack test runs before recording).'
++}
++check_workloads(){
++ local n
+  for n in "${EXTERNAL_NAMES[@]}"; do
+   if active "$n"; then external_command check "$n"; fi
+  done
+@@ -147,9 +152,19 @@
+  fi
+  if active gaming; then gaming_workload check; fi
+  space "$BASE" "$MIN_FREE_GIB"
+- echo 'Preflight passed (privileged branch-stack test runs before recording).'
+ }
+ if [[ $cmd == check ]]; then check "$VMLINUX"; exit; fi
++if [[ $cmd == workloads ]]; then
++ (( $# == 0 )) || die 'Expected workloads [--preset NAME]'
++ check_workloads
++ RUN="$TKG_AUTOFDO_OVERLAY/run"
++ mkdir -p "$RUN/logs"
++ for n in "${NAMES[@]}"; do
++  echo "Workload: $n"
++  record_workload "$n" workload
++ done
++ exit
++fi
+ save_array(){
+  local -n values=$1
+  printf '%s=(' "$1"
+--- a/scripts/workloads.sh
++++ b/scripts/workloads.sh
+@@ -46,6 +46,7 @@
+  period=PERIOD_$period; period=${!period}
+  local out="$RUN/perf/perf-$n.data.partial"
+  local -a cmd=(perf record "$PERF_EVENT_OPTION" "$PERF_EVENT" -a -N -b -c "$period" "${PERF_RECORD_ARGS[@]}" -o "$out" --)
++ if [[ ${2:-} == workload ]]; then cmd=(); fi
+  case $n in
+  kernel)
+   tmp=$(mktemp -d "$BUILD_ROOT/autofdo-build.XXXXXXXX")
+@@ -63,6 +64,7 @@
+   [[ -f $marker ]] || { echo "Gaming workload did not complete" >&2; return 1; };;
+  *) external_command record "$n" "${cmd[@]}" || return 1;;
+  esac
++ [[ ${2:-} != workload ]] || return 0
+  [[ -s $out ]] || return 1; mv -- "$out" "$RUN/perf/perf-$n.data"
+ }
+ 

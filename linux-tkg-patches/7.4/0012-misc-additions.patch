@@ -1,7 +1,7 @@
-From d58f8a37572e4002a8910d5681543846d70d660f Mon Sep 17 00:00:00 2001
+From 9fdc1d60b3eb3d761f3ed361ebcbdc9f731bc798 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Felix=20H=C3=A4dicke?= <felixhaedicke@web.de>
 Date: Thu, 19 Nov 2020 09:22:32 +0100
-Subject: [PATCH 1/7] HID: quirks: Add Apple Magic Trackpad 2 to
+Subject: [PATCH 01/16] HID: quirks: Add Apple Magic Trackpad 2 to
  hid_have_special_driver list
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -19,10 +19,10 @@ Signed-off-by: Felix Hädicke <felixhaedicke@web.de>
  1 file changed, 2 insertions(+)
 
 diff --git a/drivers/hid/hid-quirks.c b/drivers/hid/hid-quirks.c
-index 57d8efdd9..e97bed467 100644
+index 793db001a..e74e605ac 100644
 --- a/drivers/hid/hid-quirks.c
 +++ b/drivers/hid/hid-quirks.c
-@@ -541,6 +541,8 @@ static const struct hid_device_id hid_have_special_driver[] = {
+@@ -549,6 +549,8 @@ static const struct hid_device_id hid_have_special_driver[] = {
  #if IS_ENABLED(CONFIG_HID_MAGICMOUSE)
  	{ HID_BLUETOOTH_DEVICE(USB_VENDOR_ID_APPLE, USB_DEVICE_ID_APPLE_MAGICMOUSE) },
  	{ HID_BLUETOOTH_DEVICE(USB_VENDOR_ID_APPLE, USB_DEVICE_ID_APPLE_MAGICTRACKPAD) },
@@ -31,14 +31,11 @@ index 57d8efdd9..e97bed467 100644
  #endif
  #if IS_ENABLED(CONFIG_HID_MAYFLASH)
  	{ HID_USB_DEVICE(USB_VENDOR_ID_DRAGONRISE, USB_DEVICE_ID_DRAGONRISE_PS3) },
--- 
-2.54.0
 
-
-From d3be3af62518cb64660beeeb3795ac2af872c527 Mon Sep 17 00:00:00 2001
+From 90fb0f63b0d95a1d06ceeaaade09c3d04a8dc7d2 Mon Sep 17 00:00:00 2001
 From: Tk-Glitch <ti3nou@gmail.com>
 Date: Wed, 3 Feb 2021 11:20:12 +0200
-Subject: [PATCH 2/7] Revert "cpufreq: Avoid configuring old governors as
+Subject: [PATCH 02/16] Revert "cpufreq: Avoid configuring old governors as
  default with intel_pstate"
 
 This is an undesirable behavior for us since our aggressive ondemand performs
@@ -49,7 +46,7 @@ Also it interferes with the option to select the desired default governor we hav
  1 file changed, 2 deletions(-)
 
 diff --git a/drivers/cpufreq/Kconfig b/drivers/cpufreq/Kconfig
-index db83f3365..a9135d76d 100644
+index edc129909..69bb0a80e 100644
 --- a/drivers/cpufreq/Kconfig
 +++ b/drivers/cpufreq/Kconfig
 @@ -71,7 +71,6 @@ config CPU_FREQ_DEFAULT_GOV_USERSPACE
@@ -68,14 +65,45 @@ index db83f3365..a9135d76d 100644
  	select CPU_FREQ_GOV_CONSERVATIVE
  	select CPU_FREQ_GOV_PERFORMANCE
  	help
--- 
-2.54.0
 
+From 17a61cdd7d696b81273f15f3964a238377761586 Mon Sep 17 00:00:00 2001
+From: "Jan Alexander Steffens (heftig)" <heftig@archlinux.org>
+Date: Sat, 13 Jan 2024 15:29:25 +0100
+Subject: [PATCH 03/16] arch/Kconfig: Default to maximum amount of ASLR bits
 
-From cf07f40ee2e3b0741bd63fc3cb376d6b69b4192e Mon Sep 17 00:00:00 2001
+To mitigate https://zolutal.github.io/aslrnt/; do this with a patch to
+avoid having to enable `CONFIG_EXPERT`.
+---
+ arch/Kconfig | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/Kconfig b/arch/Kconfig
+index 1163736de..7eddedd4b 100644
+--- a/arch/Kconfig
++++ b/arch/Kconfig
+@@ -1233,7 +1233,7 @@ config ARCH_MMAP_RND_BITS_MAX
+ config ARCH_MMAP_RND_BITS
+ 	int "Number of bits to use for ASLR of mmap base address" if EXPERT
+ 	range ARCH_MMAP_RND_BITS_MIN ARCH_MMAP_RND_BITS_MAX
+-	default ARCH_MMAP_RND_BITS_MIN
++	default ARCH_MMAP_RND_BITS_MAX
+ 	depends on HAVE_ARCH_MMAP_RND_BITS
+ 	help
+ 	  This value can be used to select the number of bits to use to
+@@ -1263,7 +1263,7 @@ config ARCH_MMAP_RND_COMPAT_BITS_MAX
+ config ARCH_MMAP_RND_COMPAT_BITS
+ 	int "Number of bits to use for ASLR of mmap base address for compatible applications" if EXPERT
+ 	range ARCH_MMAP_RND_COMPAT_BITS_MIN ARCH_MMAP_RND_COMPAT_BITS_MAX
+-	default ARCH_MMAP_RND_COMPAT_BITS_MIN
++	default ARCH_MMAP_RND_COMPAT_BITS_MAX
+ 	depends on HAVE_ARCH_MMAP_RND_COMPAT_BITS
+ 	help
+ 	  This value can be used to select the number of bits to use to
+
+From 26ca31933d62828687c6c86c0ff2b60567c2970f Mon Sep 17 00:00:00 2001
 From: Peter Jung <admin@ptr1337.dev>
 Date: Thu, 21 Mar 2024 19:00:50 +0100
-Subject: [PATCH 4/7] cachy: move AMD_PRIVATE_COLOR to Kconfig
+Subject: [PATCH 04/16] cachy: move AMD_PRIVATE_COLOR to Kconfig
 
 Co-authored-by: PedroHLC <root@pedrohlc.com>
 Signed-off-by: Peter Jung <admin@ptr1337.dev>
@@ -83,15 +111,15 @@ Signed-off-by: Peter Jung <admin@ptr1337.dev>
  drivers/gpu/drm/amd/display/Kconfig                     | 6 ++++++
  drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c       | 2 +-
  drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c | 2 +-
- drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c  | 7 +++----
- drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c | 7 +++----
- 5 files changed, 14 insertions(+), 10 deletions(-)
+ drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c  | 6 +++---
+ drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c | 6 +++---
+ 5 files changed, 14 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/gpu/drm/amd/display/Kconfig b/drivers/gpu/drm/amd/display/Kconfig
-index 1727d2564..35320a297 100644
+index a319680c3..f4061ea19 100644
 --- a/drivers/gpu/drm/amd/display/Kconfig
 +++ b/drivers/gpu/drm/amd/display/Kconfig
-@@ -56,6 +56,12 @@ config DRM_AMD_SECURE_DISPLAY
+@@ -65,6 +65,12 @@ config DRM_AMD_SECURE_DISPLAY
  	  This option enables the calculation of crc of specific region via
  	  debugfs. Cooperate with specific DMCU FW.
  
@@ -103,12 +131,12 @@ index 1727d2564..35320a297 100644
 +
  config DRM_AMD_DC_KUNIT_TEST
  	tristate "KUnit tests for the AMD DC display driver" if !KUNIT_ALL_TESTS
- 	depends on DRM_AMD_DC && KUNIT && DEBUG_FS && DRM_KUNIT_TEST_HELPERS
+ 	depends on DRM_AMD_DC && KUNIT && DEBUG_FS
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-index d3a8d6812..b2de2ead6 100644
+index 0ea45ab12..069a235a9 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-@@ -5183,7 +5183,7 @@ static int amdgpu_dm_mode_config_init(struct amdgpu_device *adev)
+@@ -2307,7 +2307,7 @@ STATIC_IFN_KUNIT int amdgpu_dm_mode_config_init(struct amdgpu_device *adev)
  	if (r)
  		return r;
  
@@ -118,10 +146,10 @@ index d3a8d6812..b2de2ead6 100644
  		return -ENOMEM;
  #endif
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c
-index 86086d10c..4f99f6a01 100644
+index ebb05a20a..66b67f80f 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c
-@@ -187,7 +187,7 @@ struct fixed31_32 amdgpu_dm_fixpt_from_s3132(__u64 x)
+@@ -188,7 +188,7 @@ struct fixed31_32 amdgpu_dm_fixpt_from_s3132(__u64 x)
  }
  EXPORT_IF_KUNIT(amdgpu_dm_fixpt_from_s3132);
  
@@ -131,11 +159,11 @@ index 86086d10c..4f99f6a01 100644
   *
   * AMD driver supports pre-defined mathematical functions for transferring
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
-index 3dcedaa67..97a1eabf6 100644
+index 5036ac1c4..649ae501f 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_crtc.c
-@@ -456,7 +456,7 @@ static int amdgpu_dm_crtc_late_register(struct drm_crtc *crtc)
- }
+@@ -515,7 +515,7 @@ STATIC_IFN_KUNIT int amdgpu_dm_crtc_late_register(struct drm_crtc *crtc)
+ EXPORT_IF_KUNIT(amdgpu_dm_crtc_late_register);
  #endif
  
 -#ifdef AMD_PRIVATE_COLOR
@@ -143,7 +171,7 @@ index 3dcedaa67..97a1eabf6 100644
  /**
   * dm_crtc_additional_color_mgmt - enable additional color properties
   * @crtc: DRM CRTC
-@@ -538,7 +538,7 @@ static const struct drm_crtc_funcs amdgpu_dm_crtc_funcs = {
+@@ -597,7 +597,7 @@ static const struct drm_crtc_funcs amdgpu_dm_crtc_funcs = {
  #if defined(CONFIG_DEBUG_FS)
  	.late_register = amdgpu_dm_crtc_late_register,
  #endif
@@ -152,7 +180,7 @@ index 3dcedaa67..97a1eabf6 100644
  	.atomic_set_property = amdgpu_dm_atomic_crtc_set_property,
  	.atomic_get_property = amdgpu_dm_atomic_crtc_get_property,
  #endif
-@@ -764,7 +764,7 @@ int amdgpu_dm_crtc_init(struct amdgpu_display_manager *dm,
+@@ -836,7 +836,7 @@ int amdgpu_dm_crtc_init(struct amdgpu_display_manager *dm,
  
  	drm_mode_crtc_set_gamma_size(&acrtc->base, MAX_COLOR_LEGACY_LUT_ENTRIES);
  
@@ -162,11 +190,10 @@ index 3dcedaa67..97a1eabf6 100644
  #endif
  	return 0;
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
-index c7f8e08fe..66341a161 100644
+index 91398230d..d56e0edd3 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
-@@ -1941,8 +1941,8 @@ static void amdgpu_dm_plane_drm_plane_destroy_state(struct drm_plane *plane,
- 	drm_atomic_helper_plane_destroy_state(plane, state);
+@@ -1971,7 +1971,7 @@ STATIC_IFN_KUNIT void amdgpu_dm_plane_drm_plane_destroy_state(struct drm_plane *
  }
  EXPORT_IF_KUNIT(amdgpu_dm_plane_drm_plane_destroy_state);
  
@@ -175,7 +202,7 @@ index c7f8e08fe..66341a161 100644
  static void
  dm_atomic_plane_attach_color_mgmt_properties(struct amdgpu_display_manager *dm,
  					     struct drm_plane *plane)
-@@ -1860,7 +1860,7 @@ static const struct drm_plane_funcs dm_plane_funcs = {
+@@ -2201,7 +2201,7 @@ static const struct drm_plane_funcs dm_plane_funcs = {
  	.atomic_destroy_state = amdgpu_dm_plane_drm_plane_destroy_state,
  	.format_mod_supported = amdgpu_dm_plane_format_mod_supported,
  	.format_mod_supported_async = amdgpu_dm_plane_format_mod_supported,
@@ -184,7 +211,7 @@ index c7f8e08fe..66341a161 100644
  	.atomic_set_property = dm_atomic_plane_set_property,
  	.atomic_get_property = dm_atomic_plane_get_property,
  #endif
-@@ -1957,7 +1957,7 @@ int amdgpu_dm_plane_init(struct amdgpu_display_manager *dm,
+@@ -2324,7 +2324,7 @@ int amdgpu_dm_plane_init(struct amdgpu_display_manager *dm,
  	else
  		drm_plane_helper_add(plane, &dm_plane_helper_funcs);
  
@@ -193,34 +220,25 @@ index c7f8e08fe..66341a161 100644
  	dm_atomic_plane_attach_color_mgmt_properties(dm, plane);
  #else
  	res = dm_plane_init_colorops(plane);
-@@ -2295,5 +2295,4 @@ bool amdgpu_dm_plane_is_video_format(uint32_t format)
- 
- 	return false;
- }
- EXPORT_IF_KUNIT(amdgpu_dm_plane_is_video_format);
--
--- 
-2.54.0
 
-
-From dff8b7fcf6b0b18ae5697757b88c58fea6dc54b9 Mon Sep 17 00:00:00 2001
+From 6951de6920b4229fcd23f6023386c4930dbb3e98 Mon Sep 17 00:00:00 2001
 From: Steven Barrett <steven@liquorix.net>
 Date: Fri, 15 Mar 2024 12:36:51 -0500
-Subject: [PATCH 5/7] ZEN: drm/amdgpu/pm: Allow override of min_power_limit
+Subject: [PATCH 05/16] ZEN: drm/amdgpu/pm: Allow override of min_power_limit
  with ignore_min_pcap
 
 ---
  drivers/gpu/drm/amd/amdgpu/amdgpu.h       |  1 +
  drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c   | 10 ++++++++++
  drivers/gpu/drm/amd/pm/amdgpu_pm.c        |  3 +++
- drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c | 14 ++++++++++++--
- 4 files changed, 26 insertions(+), 2 deletions(-)
+ drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c | 11 +++++++----
+ 4 files changed, 21 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
-index 7b09410d6..0dd8e2375 100644
+index 78a6f7431..80207de4d 100644
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
-@@ -161,6 +161,7 @@ struct amdgpu_watchdog_timer {
+@@ -158,6 +158,7 @@ struct amdgpu_watchdog_timer {
   */
  extern int amdgpu_modeset;
  extern unsigned int amdgpu_vram_limit;
@@ -229,10 +247,10 @@ index 7b09410d6..0dd8e2375 100644
  extern int amdgpu_gart_size;
  extern int amdgpu_gtt_size;
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
-index bf4260269..0849650f9 100644
+index 731fe8f9e..176929db5 100644
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
-@@ -150,6 +150,7 @@ enum AMDGPU_DEBUG_MASK {
+@@ -153,6 +153,7 @@ enum AMDGPU_DEBUG_MASK {
  };
  
  unsigned int amdgpu_vram_limit = UINT_MAX;
@@ -240,7 +258,7 @@ index bf4260269..0849650f9 100644
  int amdgpu_vis_vram_limit;
  int amdgpu_gart_size = -1; /* auto */
  int amdgpu_gtt_size = -1; /* auto */
-@@ -271,6 +272,15 @@ struct amdgpu_watchdog_timer amdgpu_watchdog_timer = {
+@@ -278,6 +279,15 @@ struct amdgpu_watchdog_timer amdgpu_watchdog_timer = {
  	.period = 0x0, /* default to 0x0 (timeout disable) */
  };
  
@@ -257,10 +275,10 @@ index bf4260269..0849650f9 100644
   * DOC: vramlimit (int)
   * Restrict the total amount of VRAM in MiB for testing.  The default is 0 (Use full VRAM).
 diff --git a/drivers/gpu/drm/amd/pm/amdgpu_pm.c b/drivers/gpu/drm/amd/pm/amdgpu_pm.c
-index f43d09769..f26478941 100644
+index 48c52ac0f..d164a837d 100644
 --- a/drivers/gpu/drm/amd/pm/amdgpu_pm.c
 +++ b/drivers/gpu/drm/amd/pm/amdgpu_pm.c
-@@ -3421,6 +3421,9 @@ static ssize_t amdgpu_hwmon_show_power_cap_min(struct device *dev,
+@@ -3446,6 +3446,9 @@ static ssize_t amdgpu_hwmon_show_power_cap_min(struct device *dev,
  					 struct device_attribute *attr,
  					 char *buf)
  {
@@ -271,10 +289,10 @@ index f43d09769..f26478941 100644
  }
  
 diff --git a/drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c b/drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c
-index 208a2fba6..b7e3365c7 100644
+index c9fe323fa..63548afd4 100644
 --- a/drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/amdgpu_smu.c
-@@ -3001,9 +3001,12 @@
+@@ -3090,9 +3090,12 @@ int smu_get_ppt_limit(void *handle,
  			smu->ppt_limits.range[power_source][limit_type].max;
  		break;
  	case SMU_PPT_LIMIT_MIN:
@@ -290,7 +308,7 @@ index 208a2fba6..b7e3365c7 100644
  		break;
  	default:
  		return -EINVAL;
-@@ -3040,7 +3043,7 @@
+@@ -3129,7 +3132,7 @@ static int smu_set_ppt_limit(void *handle, uint32_t limit_type, uint32_t limit)
  			return ret;
  	}
  
@@ -300,11 +318,11 @@ index 208a2fba6..b7e3365c7 100644
  			"New PPT limit (%d) is out of range [%d,%d]\n",
  			limit, min_limit, max_limit);
 
-From 60da838529a2658e63af058d8c10ce346279c5b5 Mon Sep 17 00:00:00 2001
+From 7b951af84112bcfea84bf8f6d32505c3fd805630 Mon Sep 17 00:00:00 2001
 From: Eric Naim <dnaim@cachyos.org>
 Date: Tue, 15 Sep 2026 10:05:48 +0800
-Subject: [PATCH 6/7] Revert "drm/gud: validate TV mode names before creating enum
- property"
+Subject: [PATCH 06/16] Revert "drm/gud: validate TV mode names before creating
+ enum property"
 
 This reverts commit da1ea35fea67ad841f4ada28dd61b41be65e5437.
 This commit breaks compiling with clang 22.1.8 -O3.
@@ -318,7 +336,7 @@ Signed-off-by: Eric Naim <dnaim@cachyos.org>
  1 file changed, 2 insertions(+), 5 deletions(-)
 
 diff --git a/drivers/gpu/drm/gud/gud_connector.c b/drivers/gpu/drm/gud/gud_connector.c
-index 8141c3a1e30ad9..5c0065c876a77f 100644
+index 8141c3a1e..5c0065c87 100644
 --- a/drivers/gpu/drm/gud/gud_connector.c
 +++ b/drivers/gpu/drm/gud/gud_connector.c
 @@ -399,11 +399,8 @@ static int gud_connector_add_tv_mode(struct gud_device *gdrm, struct drm_connect
@@ -335,4 +353,865 @@ index 8141c3a1e30ad9..5c0065c876a77f 100644
  		modes[i] = mode;
  	}
  
+From 962bee17a9d7d5cd3369b70c0914fe050b66b948 Mon Sep 17 00:00:00 2001
+From: Peter Jung <admin@ptr1337.dev>
+Date: Mon, 02 Nov 2026 10:31:47 +0000
+Subject: [PATCH 07/16] rust: Allow BTF generation with Rust + LTO
 
+Commit 5daa0c35a1f0 ("rust: Disallow BTF generation with Rust + LTO")
+keeps RUST off when LTO and DEBUG_INFO_BTF are both enabled. Our default
+kernel is built with Clang ThinLTO and needs BTF for sched_ext and the
+BPF tooling, so olddefconfig silently drops RUST, and with it the Rust
+abstractions and the DRM panic QR code.
+
+With pahole 1.32, the BTF of a ThinLTO vmlinux with Rust built in is
+fine. Rust modules are what fails: when pahole merges the CUs of an LTO
+object, the merged CU takes the language of the first CU, which is the
+Rust one for Rust modules. --lang_exclude=rust then drops the whole
+merged CU, and gen-btf.sh fails:
+
+  FAILED: load BTF from samples/rust/rust_minimal.ko.BTF.1: No such file or directory
+
+This is fixed in pahole by the series "dwarf_loader: Fix --lang_exclude
+on merged CUs", which is not in a release yet and does not bump the
+version, so the dependency cannot be gated on PAHOLE_VERSION. Drop the
+!LTO part of it and build with a pahole that carries these fixes.
+
+Tested with Clang 23 and rustc 1.99 on x86_64 ThinLTO with DWARF 5,
+DEBUG_INFO_BTF_MODULES and MODULE_ALLOW_BTF_MISMATCH=n: the vmlinux and
+C module BTF are the same as with stock pahole, the Rust sample modules
+and rnull get BTF and load, and scx_bpfland and scx_cosmos attach.
+
+Link: https://lore.kernel.org/all/20261010005227.976-1-linux@alanderk.com/
+Signed-off-by: Peter Jung <admin@ptr1337.dev>
+---
+ init/Kconfig | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/init/Kconfig b/init/Kconfig
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -2280,7 +2280,7 @@ config RUST
+ 	depends on !MODVERSIONS || GENDWARFKSYMS
+ 	depends on !GCC_PLUGIN_RANDSTRUCT
+ 	depends on !RANDSTRUCT
+-	depends on !DEBUG_INFO_BTF || (PAHOLE_HAS_LANG_EXCLUDE && !LTO)
++	depends on !DEBUG_INFO_BTF || PAHOLE_HAS_LANG_EXCLUDE
+ 	depends on !CFI || HAVE_CFI_ICALL_NORMALIZE_INTEGERS_RUSTC
+ 	select CFI_ICALL_NORMALIZE_INTEGERS if CFI
+ 	depends on !KASAN || CC_IS_CLANG
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Peter Jung <admin@ptr1337.dev>
+Date: Mon, 7 Dec 2026 14:14:49 +0100
+Subject: [PATCH 08/16] media: i2c: max96717: fix field_prep() value overflow
+ in pin config
+
+Bitwise inversion of en_val sets bits outside the GPIO field. Clang
+with AutoFDO can resolve the mask at link time and reject the value.
+Use logical inversion to keep the value within the single-bit field.
+
+Fixes: ea15bcd94f0f ("media: i2c: maxim-serdes: add MAX96717 driver")
+Link: https://lore.kernel.org/linux-media/20261207131449.418389-1-admin@ptr1337.dev/
+Signed-off-by: Peter Jung <admin@ptr1337.dev>
+---
+ drivers/media/i2c/maxim-serdes/max96717.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/maxim-serdes/max96717.c b/drivers/media/i2c/maxim-serdes/max96717.c
+index c76d092a3019..be430879027b 100644
+--- a/drivers/media/i2c/maxim-serdes/max96717.c
++++ b/drivers/media/i2c/maxim-serdes/max96717.c
+@@ -604,7 +604,7 @@ static int max96717_conf_pin_config_set_one(struct max96717_priv *priv,
+ 	case PIN_CONFIG_OUTPUT_ENABLE:
+ 	case PIN_CONFIG_INPUT_ENABLE:
+ 	case PIN_CONFIG_LEVEL:
+-		val = field_prep(mask, arg ? en_val : ~en_val);
++		val = field_prep(mask, arg ? en_val : !en_val);
+ 
+ 		ret = regmap_update_bits(priv->regmap, reg, mask, val);
+ 		break;
+
+From 6cc2b2bab31cf7d544086cafd527fbb435b81b31 Mon Sep 17 00:00:00 2001
+From: Chris Mason <mason@kernel.org>
+Date: Wed, 4 Nov 2026 00:18:15 +0800
+Subject: [PATCH 09/16] mm, swap: fix large swap-in across swap file extents
+
+A page fault can give an unprivileged process blocks of other users'
+files instead of its own swapped-out data. This affects systems with a
+swap file on a synchronous block device, such as brd or zram. For an
+anonymous mapping it also takes a huge page size below the PMD size
+(mTHP), such as 64 KiB, that is enabled for anonymous memory.
+
+A swap area is divided into slots of one page each. A swap file is a
+regular file, so adjacent swap slots can lie in two extents, far apart
+on disk. A folio is read from swap with a single bio that starts at the
+sector of the folio's first slot. So all slots of a large folio must be
+contiguous on disk.
+
+The swap allocator knows this: it only hands out a run of slots for a
+large folio if the swap area is a block device (SWP_BLKDEV).
+
+The swap-in path does not. On a synchronous device (SWP_SYNCHRONOUS_IO),
+one that always completes I/O in the submitter's context, do_swap_page()
+can read several swapped-out pages as one large folio (a large swap-in).
+thp_swapin_suitable_orders() makes that decision, and looks only at the
+swap offsets (the slot numbers) in the page table.
+
+Pages that were swapped out one at a time can end up in consecutive,
+aligned slots, and are then read as one large folio. If the extent of
+the first slot ends inside that folio, the rest of the folio is filled
+from the blocks that follow the extent on disk. These blocks can belong
+to other files.
+
+Reproduced with a fragmented swap file on brd and 64 KiB folios enabled.
+After single pages were swapped out, a fault returned blocks of a
+root-owned file with mode 0600.
+
+Fix this by allowing a large swap-in only when SWP_BLKDEV is set.
+
+Known gaps:
+- A swap file on zram, brd, pmem or btt is now read one page at a time,
+  even where its slots lie in one extent. Its swpin counters in
+  /sys/kernel/mm/transparent_hugepage/hugepages-*/stats stay at 0.
+- There could be devices with SWP_SYNCHRONOUS_IO but not
+  SWP_BLKDEV, so the new check would have to let that device pass.
+
+Fixes: 242d12c98174 ("mm: support large folios swap-in for sync io devices")
+Cc: stable@vger.kernel.org
+Assisted-by: LLM
+Signed-off-by: Chris Mason <mason@kernel.org>
+Signed-off-by: David Hildenbrand (Arm) <david@kernel.org>
+[kasong@tencent.com: simplify the note about the unmerged xswap patch]
+Reviewed-by: Nhat Pham <nphamcs@gmail.com>
+Signed-off-by: Kairui Song <kasong@tencent.com>
+---
+ mm/memory.c | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/mm/memory.c b/mm/memory.c
+index 7d09749c26761b..2f1ec305370dda 100644
+--- a/mm/memory.c
++++ b/mm/memory.c
+@@ -4892,7 +4892,8 @@ static inline unsigned long thp_swap_suitable_orders(pgoff_t swp_offset,
+ 	return orders;
+ }
+ 
+-static unsigned long thp_swapin_suitable_orders(struct vm_fault *vmf)
++static unsigned long thp_swapin_suitable_orders(struct swap_info_struct *si,
++						struct vm_fault *vmf)
+ {
+ 	struct vm_area_struct *vma = vmf->vma;
+ 	unsigned long orders;
+@@ -4917,6 +4918,14 @@ static unsigned long thp_swapin_suitable_orders(struct vm_fault *vmf)
+ 	if (!zswap_never_enabled())
+ 		return 0;
+ 
++	/*
++	 * Neighbouring slots of a swap file can lie in two extents, and a folio
++	 * is read with one bio. The flag is set in swapon() and stays, so the
++	 * race is benign.
++	 */
++	if (!data_race(si->flags & SWP_BLKDEV))
++		return 0;
++
+ 	entry = softleaf_from_pte(vmf->orig_pte);
+ 	/*
+ 	 * Get a list of all the (large) orders below PMD_ORDER that are enabled
+@@ -4953,7 +4962,8 @@ static unsigned long thp_swapin_suitable_orders(struct vm_fault *vmf)
+ 	return orders;
+ }
+ #else /* !CONFIG_TRANSPARENT_HUGEPAGE */
+-static unsigned long thp_swapin_suitable_orders(struct vm_fault *vmf)
++static unsigned long thp_swapin_suitable_orders(struct swap_info_struct *si,
++						struct vm_fault *vmf)
+ {
+ 	return 0;
+ }
+@@ -5094,7 +5104,7 @@ vm_fault_t do_swap_page(struct vm_fault *vmf)
+ 		/* Swapin bypasses readahead for SWP_SYNCHRONOUS_IO devices */
+ 		if (data_race(si->flags & SWP_SYNCHRONOUS_IO))
+ 			folio = swapin_sync(entry, GFP_HIGHUSER_MOVABLE,
+-					    thp_swapin_suitable_orders(vmf) | BIT(0),
++					    thp_swapin_suitable_orders(si, vmf) | BIT(0),
+ 					    vmf, NULL, 0);
+ 		else
+ 			folio = swapin_readahead(entry, GFP_HIGHUSER_MOVABLE, vmf);
+
+From d3b8318c6b91d6afd9ea5a9a5292949e391e16aa Mon Sep 17 00:00:00 2001
+From: Josef Bacik <josef@toxicpanda.com>
+Date: Wed, 4 Nov 2026 00:18:16 +0800
+Subject: [PATCH 10/16] mm/swap: account synchronous swap reads as memory stall
+
+Swap-ins from SWP_SYNCHRONOUS_IO devices such as zram are no longer
+counted in PSI memory pressure or in the swapin and thrashing delays of
+delay accounting.  Refaults of the workingset from zram, the main input
+to userspace OOM handlers like lmkd and systemd-oomd on zram systems,
+become invisible in /proc/pressure/memory.
+
+swap_read_folio() opens the accounting window with
+psi_memstall_enter() and delayacct_swapin_start() and, per its comment,
+means to count the submission time.  For synchronous devices the
+submission is the entire read: swap_bdev_submit_read() does
+submit_bio_wait() and completes the folio.  Since reads are batched in
+a swap_iocb, swap_read_folio() only queues the folio with
+swap_add_folio(), and the bio is submitted later by swap_read_submit()
+in the caller, e.g. swapin_sync(), after the window has been closed.
+By then the folio is uptodate and unlocked, so the fault does not wait
+on the folio lock either and the read time is not counted anywhere.
+
+Fix by submitting synchronous reads from within swap_read_folio(), as
+was done before the batching, rather than from the caller.  This gives
+up batching of readahead for synchronous devices, which do their I/O
+inline anyway, in exchange for keeping the accounting simple and in one
+place.
+
+Fixes: dda8fb68b590 ("mm/swap: also use struct swap_iocb for block I/O")
+Assisted-by: LLM
+Signed-off-by: Josef Bacik <josef@toxicpanda.com>
+Signed-off-by: David Hildenbrand (Arm) <david@kernel.org>
+Signed-off-by: Kairui Song <kasong@tencent.com>
+---
+ mm/page_io.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/mm/page_io.c b/mm/page_io.c
+index 65681eed9c80b0..83ed0246ebfc68 100644
+--- a/mm/page_io.c
++++ b/mm/page_io.c
+@@ -500,6 +500,13 @@ void swap_read_folio(struct swap_io_ctx *ctx, struct folio *folio)
+ 	zswap_folio_swapin(folio);
+ 	swap_add_folio(ctx, folio, READ);
+ 
++	/*
++	 * Synchronous devices do the whole read at submission time, submit
++	 * it here so that it is accounted as memory stall and delay.
++	 */
++	if (synchronous)
++		swap_read_submit(ctx);
++
+ finish:
+ 	if (workingset) {
+ 		delayacct_thrashing_end(&in_thrashing);
+
+From cfe403d950379e8786d1dfa41383903a191305ce Mon Sep 17 00:00:00 2001
+From: Johannes Weiner <hannes@cmpxchg.org>
+Date: Wed, 4 Nov 2026 00:18:17 +0800
+Subject: [PATCH 11/16] mm/swap: keep the swap-in pressure window open across a
+ batch
+
+For asynchronous block devices, swap reads are batched and submitted later
+since commit dda8fb68b590 ("mm/swap: also use struct swap_iocb for block
+I/O"), but the caller submits the batch after the pressure window in
+swap_read_folio() has closed.  Batching is cheap, the submission is the
+part that can block, and that is no longer counted as pressure since then.
+
+Keep the pressure window open across the batch instead: swap_read_folio()
+opens it on the first folio, and swap_read_submit() closes it after the
+submission, also when the batch ends up with no folio queued.  Each batch
+is then billed for its own read.
+
+A single workingset refault marks its whole batch as stalled, which is
+fine here: the batch is submitted as a whole, so its submission holds
+up that refault too.  Before the batching, a blocking submission was billed
+only to the folio that issued it, even when it also delayed the refaults
+queued behind it in the same task, so this might be more accurate rather
+than less.  Synchronous reads are already one folio per batch after the
+previous patch, which keeps their attribution tight.
+
+The same hole has been there for a swap file on a file system that submits
+through swap_fs_prepare_rw(), since commit 5169b844b7dd ("mm: submit
+multipage reads for SWP_FS_OPS swap-space"), which started batching its
+reads and deferring the submission to the caller, so this covers it there
+as well.
+
+Fixes: dda8fb68b590 ("mm/swap: also use struct swap_iocb for block I/O")
+Fixes: 5169b844b7dd ("mm: submit multipage reads for SWP_FS_OPS swap-space")
+Signed-off-by: Johannes Weiner <hannes@cmpxchg.org>
+Link: https://lore.kernel.org/linux-mm/auOz00OGB_8dgniC@cmpxchg.org/
+[kasong@tencent.com: added commit message and slight tweaks]
+Signed-off-by: Kairui Song <kasong@tencent.com>
+---
+ include/linux/swap_ops.h | 10 +++++
+ mm/page_io.c             | 79 +++++++++++++++++++++++++---------------
+ 2 files changed, 60 insertions(+), 29 deletions(-)
+
+diff --git a/include/linux/swap_ops.h b/include/linux/swap_ops.h
+index 57ac6c703f6858..d57b95931cd944 100644
+--- a/include/linux/swap_ops.h
++++ b/include/linux/swap_ops.h
+@@ -17,6 +17,16 @@ struct swap_iocb {
+ struct swap_io_ctx {
+ 	struct swap_iocb	*sio;
+ 	struct swap_info_struct	*sis;
++
++	/*
++	 * Pressure window: opened by swap_read_folio() on the first folio
++	 * of a batch, closed by swap_read_submit(). Mirrors per-task
++	 * state, so the task that opened it must be the one to close it.
++	 */
++	bool			workingset;
++	bool			in_delayacct;
++	bool			in_thrashing;
++	unsigned long		in_memstall;
+ };
+ 
+ /*
+diff --git a/mm/page_io.c b/mm/page_io.c
+index 83ed0246ebfc68..a57cdcf2892dfa 100644
+--- a/mm/page_io.c
++++ b/mm/page_io.c
+@@ -350,13 +350,11 @@ static void swap_add_folio(struct swap_io_ctx *ctx, struct folio *folio, int rw)
+ 	struct swap_info_struct *sis = __swap_entry_to_info(folio->swap);
+ 	struct swap_iocb *sio = ctx->sio;
+ 
+-	if (sio && !swap_can_merge(ctx, folio, rw)) {
+-		if (rw == WRITE)
+-			swap_write_submit(ctx);
+-		else
+-			swap_read_submit(ctx);
+-		sio = ctx->sio;
+-	}
++	/*
++	 * Callers flush a batch this folio can't join before adding it,
++	 * see swap_read_folio() and __swap_writeout().
++	 */
++	VM_WARN_ON_ONCE(sio && !swap_can_merge(ctx, folio, rw));
+ 
+ 	if (!sio) {
+ 		ctx->sis = sis;
+@@ -399,6 +397,14 @@ void __swap_writeout(struct swap_io_ctx *ctx, struct folio *folio)
+ 
+ 	folio_start_writeback(folio);
+ 	folio_unlock(folio);
++
++	/*
++	 * Flush a batch this folio can't join before adding it, as in
++	 * swap_read_folio(). But the write path opens no pressure window,
++	 * so there is nothing to order this against.
++	 */
++	if (ctx->sio && !swap_can_merge(ctx, folio, WRITE))
++		swap_write_submit(ctx);
+ 	swap_add_folio(ctx, folio, WRITE);
+ }
+ 
+@@ -470,31 +476,44 @@ void swap_read_folio(struct swap_io_ctx *ctx, struct folio *folio)
+ 	struct swap_info_struct *sis = __swap_entry_to_info(folio->swap);
+ 	bool synchronous = sis->flags & SWP_SYNCHRONOUS_IO;
+ 	bool workingset = folio_test_workingset(folio);
+-	unsigned long pflags;
+-	bool in_thrashing;
+ 
+ 	VM_BUG_ON_FOLIO(!folio_test_swapcache(folio) && !synchronous, folio);
+ 	VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);
+ 	VM_BUG_ON_FOLIO(folio_test_uptodate(folio), folio);
+ 
++	/*
++	 * A batch this folio can't join is submitted before the pressure
++	 * window opens, so that each batch is billed for its own read
++	 * rather than for the next folio's lookup and decompression.
++	 */
++	if (ctx->sio && !swap_can_merge(ctx, folio, READ))
++		swap_read_submit(ctx);
++
+ 	/*
+ 	 * Count submission time as memory stall and delay. When the device
+ 	 * is congested, or the submitting cgroup IO-throttled, submission
+-	 * can be a significant part of overall IO time.
++	 * can be a significant part of overall IO time. Reads are batched and
++	 * submitted later, so both windows stay open on @ctx, and are closed
++	 * by swap_read_submit() after the submission, also when the batch
++	 * ends up with no folio queued.
+ 	 */
+-	if (workingset) {
+-		delayacct_thrashing_start(&in_thrashing);
+-		psi_memstall_enter(&pflags);
++	if (!ctx->in_delayacct) {
++		delayacct_swapin_start();
++		ctx->in_delayacct = true;
++	}
++	if (workingset && !ctx->workingset) {
++		delayacct_thrashing_start(&ctx->in_thrashing);
++		psi_memstall_enter(&ctx->in_memstall);
++		ctx->workingset = true;
+ 	}
+-	delayacct_swapin_start();
+ 
+ 	if (swap_read_folio_zeromap(folio)) {
+ 		folio_unlock(folio);
+-		goto finish;
++		return;
+ 	}
+ 
+ 	if (zswap_load(folio) != -ENOENT)
+-		goto finish;
++		return;
+ 
+ 	/* We have to read from slower devices. Increase zswap protection. */
+ 	zswap_folio_swapin(folio);
+@@ -506,13 +525,6 @@ void swap_read_folio(struct swap_io_ctx *ctx, struct folio *folio)
+ 	 */
+ 	if (synchronous)
+ 		swap_read_submit(ctx);
+-
+-finish:
+-	if (workingset) {
+-		delayacct_thrashing_end(&in_thrashing);
+-		psi_memstall_leave(&pflags);
+-	}
+-	delayacct_swapin_end();
+ }
+ 
+ static void swap_write_end(struct swap_iocb *sio, bool failed)
+@@ -725,10 +737,19 @@ void swap_write_submit(struct swap_io_ctx *ctx)
+ 
+ void swap_read_submit(struct swap_io_ctx *ctx)
+ {
+-	if (!ctx->sio)
+-		return;
+-	count_vm_events(NRSWPIN, 1);
+-	ctx->sis->ops->submit_read(ctx);
+-	ctx->sio = NULL;
+-	ctx->sis = NULL;
++	if (ctx->sio) {
++		count_vm_events(NRSWPIN, 1);
++		ctx->sis->ops->submit_read(ctx);
++		ctx->sio = NULL;
++		ctx->sis = NULL;
++	}
++	if (ctx->workingset) {
++		delayacct_thrashing_end(&ctx->in_thrashing);
++		psi_memstall_leave(&ctx->in_memstall);
++		ctx->workingset = false;
++	}
++	if (ctx->in_delayacct) {
++		delayacct_swapin_end();
++		ctx->in_delayacct = false;
++	}
+ }
+
+From 9ebf785e3c032f2f59ae0d7f62ae486d07df871e Mon Sep 17 00:00:00 2001
+From: Yaxiong Tian <tianyaxiong@kylinos.cn>
+Date: Thu, 5 Nov 2026 11:15:30 +0800
+Subject: [PATCH 12/16] ftrace: Speed up module enable by binary searching module
+ symbols
+
+Loading a module with many functions takes seconds, almost all of it in
+ftrace_module_enable().  amdgpu modules stall for about ten seconds, and
+disabling CONFIG_DYNAMIC_FTRACE makes the stall disappear.
+
+Every record is validated by test_for_valid_rec(), which resolves its ip
+through kallsyms_lookup(); for a module address that ends up in
+find_kallsyms_symbol(), which walks the whole module symbol table from
+index 1.  The core kernel instead binary searches its sorted kallsyms
+table in get_symbol_pos().  So only modules pay, and the cost is
+quadratic: both the record count and the symbol count grow with the
+module.  An amdgpu.ko from this tree has 17282 records and 55332 symbol
+table entries.
+
+Fix this by collecting the addresses of a module's symbols once, sorting
+them, and binary searching that array instead of walking the table once
+per record; a loaded module's symbol table cannot change, so the array
+stays valid for the whole pass.  What comes back is what the linear scan
+returned: the same entries are skipped - SHN_UNDEF, unnamed and mapping
+symbols - and the closest address not below the base of the record's
+memory region is taken.  Whenever the array cannot answer, because it
+could not be built or because no such symbol exists, the record is handed
+to test_for_valid_rec(), so the rest of kallsyms_lookup() still has its
+say and no verdict can change.
+
+On the machine that reported the stall, modprobe of that amdgpu.ko takes
+12.242 s before and 2.870 s after, and the time spent inside ftrace_lock
+drops from 9.368 s to 1.585 ms - 15.195 ms if the price of building the
+array is included, that build being 13.6 ms, 0.15% of the 9.37 s saved.
+The array costs O(symbols * log symbols), it does not grow with the
+record count.  Across the 74 modules loaded at boot, total lock time
+drops from 491 ms to 2.33 ms.
+
+Link: https://patch.msgid.link/20261105031530.280442-1-tianyaxiong@kylinos.cn
+Signed-off-by: Yaxiong Tian <tianyaxiong@kylinos.cn>
+Signed-off-by: Steven Rostedt <rostedt@goodmis.org>
+Cherry-picked-for: https://github.com/zen-kernel/zen-kernel/issues/430
+Cherry-picked-for: https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/work_items/225
+---
+ kernel/trace/ftrace.c | 124 +++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 123 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/trace/ftrace.c b/kernel/trace/ftrace.c
+index 5b161959e7019c..f0682d21c81af8 100644
+--- a/kernel/trace/ftrace.c
++++ b/kernel/trace/ftrace.c
+@@ -26,6 +26,7 @@
+ #include <linux/uaccess.h>
+ #include <linux/bsearch.h>
+ #include <linux/module.h>
++#include <linux/module_symbol.h>
+ #include <linux/ftrace.h>
+ #include <linux/sysctl.h>
+ #include <linux/slab.h>
+@@ -8042,8 +8043,129 @@ void ftrace_release_mod(struct module *mod)
+ 	}
+ }
+ 
++#ifdef FTRACE_MCOUNT_MAX_OFFSET
++/*
++ * ftrace_module_enable() validates every record with test_for_valid_rec(),
++ * which walks the whole symbol table of a module for each address in it, so a
++ * large module loads in quadratic time.  Search a sorted copy of the symbol
++ * addresses instead, the way get_symbol_pos() searches the kallsyms table.
++ * The array is an accelerator only; records it cannot resolve are tested the
++ * old way, so the verdict does not change.
++ */
++struct ftrace_mod_syms {
++	unsigned int	nr;
++	unsigned long	addr[];	/* sorted, @nr entries */
++};
++
++static int ftrace_mod_syms_cmp(const void *a, const void *b)
++{
++	unsigned long va = *(const unsigned long *)a;
++	unsigned long vb = *(const unsigned long *)b;
++
++	return (va > vb) - (va < vb);
++}
++
++static struct ftrace_mod_syms *ftrace_mod_syms_alloc(struct module *mod)
++{
++	struct mod_kallsyms *kallsyms;
++	struct ftrace_mod_syms *syms;
++	unsigned int i, nr = 0;
++
++	/*
++	 * mod->kallsyms stays valid until do_init_module() replaces it later
++	 * in this thread, so no RCU read-side section is needed.
++	 */
++	kallsyms = rcu_dereference_raw(mod->kallsyms);
++
++	if (!kallsyms || kallsyms->num_symtab < 2)
++		return NULL;
++
++	syms = kvmalloc(struct_size(syms, addr, kallsyms->num_symtab),
++			GFP_KERNEL);
++	if (!syms)
++		return NULL;
++
++	/* The symbols find_kallsyms_symbol() would consider. */
++	for (i = 1; i < kallsyms->num_symtab; i++) {
++		const Elf_Sym *sym = &kallsyms->symtab[i];
++		const char *name = kallsyms->strtab + sym->st_name;
++
++		if (sym->st_shndx == SHN_UNDEF || !*name ||
++		    is_ignored_kernel_symbol(name))
++			continue;
++
++		syms->addr[nr++] = kallsyms_symbol_value(sym);
++	}
++	syms->nr = nr;
++
++	if (nr > 1)
++		sort(syms->addr, nr, sizeof(syms->addr[0]), ftrace_mod_syms_cmp,
++		     NULL);
++
++	return syms;
++}
++
++/* The verdict test_for_valid_rec() would give, without walking the table. */
++static bool ftrace_mod_rec_is_valid(struct module *mod,
++				    const struct ftrace_mod_syms *syms,
++				    struct dyn_ftrace *rec)
++{
++	unsigned long base, best;
++	unsigned int lo, hi;
++
++	if (!syms)
++		return test_for_valid_rec(rec) != 0;
++
++	/* A record is in executable memory; anything else kallsyms answers. */
++	if (within_module_mem_type(rec->ip, mod, MOD_TEXT))
++		base = (unsigned long)mod->mem[MOD_TEXT].base;
++	else if (within_module_mem_type(rec->ip, mod, MOD_INIT_TEXT))
++		base = (unsigned long)mod->mem[MOD_INIT_TEXT].base;
++	else
++		return test_for_valid_rec(rec) != 0;
++
++	/* The closest address at or below @rec->ip, if there is one. */
++	best = 0;
++	for (lo = 0, hi = syms->nr; lo < hi; ) {
++		unsigned int mid = lo + (hi - lo) / 2;
++
++		if (syms->addr[mid] <= rec->ip)
++			lo = mid + 1;
++		else
++			hi = mid;
++	}
++	if (lo)
++		best = syms->addr[lo - 1];
++
++	/*
++	 * No symbol, or only ones below @base: let kallsyms_lookup() answer,
++	 * as it also looks in the BPF and ftrace trampoline tables.
++	 */
++	if (best < base)
++		return test_for_valid_rec(rec) != 0;
++
++	return rec->ip - best <= FTRACE_MCOUNT_MAX_OFFSET;
++}
++#else
++struct ftrace_mod_syms;
++
++static inline struct ftrace_mod_syms *ftrace_mod_syms_alloc(struct module *mod)
++{
++	return NULL;
++}
++
++static inline bool ftrace_mod_rec_is_valid(struct module *mod,
++					   const struct ftrace_mod_syms *syms,
++					   struct dyn_ftrace *rec)
++{
++	return test_for_valid_rec(rec) != 0;
++}
++#endif /* FTRACE_MCOUNT_MAX_OFFSET */
++
+ void ftrace_module_enable(struct module *mod)
+ {
++	struct ftrace_mod_syms *syms __free(kvfree) =
++		ftrace_disabled ? NULL : ftrace_mod_syms_alloc(mod);
+ 	struct dyn_ftrace *rec;
+ 	struct ftrace_page *pg;
+ 
+@@ -8082,7 +8204,7 @@ void ftrace_module_enable(struct module *mod)
+ 		cond_resched();
+ 
+ 		/* Weak functions should still be ignored */
+-		if (!test_for_valid_rec(rec)) {
++		if (!ftrace_mod_rec_is_valid(mod, syms, rec)) {
+ 			/* Clear all other flags. Should not be enabled anyway */
+ 			rec->flags = FTRACE_FL_DISABLED;
+ 			continue;
+
+From 2f8acf9d4829338ad2e9d84cb499efd453db8dbb Mon Sep 17 00:00:00 2001
+From: Steven Barrett <steven@liquorix.net>
+Date: Sat, 14 Dec 2024 11:23:18 -0600
+Subject: [PATCH 13/16] ZEN: kernel/Kconfig.preempt: Remove EXPERT conditional
+ on PREEMPT_RT
+
+Allow users to select PREEMPT_RT without requiring to configure all
+items hidden by enabling CONFIG_EXPERT.
+---
+ kernel/Kconfig.preempt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/kernel/Kconfig.preempt b/kernel/Kconfig.preempt
+index edc067a0c422ae..67b0ed6a0433b0 100644
+--- a/kernel/Kconfig.preempt
++++ b/kernel/Kconfig.preempt
+@@ -91,7 +91,7 @@ endchoice
+ 
+ config PREEMPT_RT
+ 	bool "Fully Preemptible Kernel (Real-Time)"
+-	depends on EXPERT && ARCH_SUPPORTS_RT && !COMPILE_TEST
++	depends on ARCH_SUPPORTS_RT && !COMPILE_TEST
+ 	select PREEMPTION
+ 	help
+ 	  This option turns the kernel into a real-time kernel by replacing
+
+From 691ac04880b8a9a8a0870d6555e5c3ad2ce2e7ae Mon Sep 17 00:00:00 2001
+From: Con Kolivas <kernel@kolivas.org>
+Date: Wed, 7 Dec 2016 21:13:16 +1100
+Subject: [PATCH 14/16] ZEN: Add an option to make threadirqs the default
+
+---
+ Documentation/admin-guide/kernel-parameters.txt |  4 ++++
+ include/linux/interrupt.h                       |  3 +++
+ kernel/irq/Kconfig                              | 17 +++++++++++++++++
+ kernel/irq/manage.c                             | 11 +++++++++++
+ 4 files changed, 35 insertions(+)
+
+diff --git a/Documentation/admin-guide/kernel-parameters.txt b/Documentation/admin-guide/kernel-parameters.txt
+index 9d79bbf234ebbb..6a9c15b8c3b8da 100644
+--- a/Documentation/admin-guide/kernel-parameters.txt
++++ b/Documentation/admin-guide/kernel-parameters.txt
+@@ -4689,6 +4689,10 @@ Kernel parameters
+ 
+ 	nosync		[HW,M68K] Disables sync negotiation for all devices.
+ 
++	nothreadirqs	[KNL,EARLY]
++			Disable forced threading of interrupt handlers that
++			is enabled by default with CONFIG_FORCE_IRQ_THREADING.
++
+ 	no_timer_check	[X86,APIC] Disables the code which tests for broken
+ 			timer IRQ sources, i.e., the IO-APIC timer. This can
+ 			work around problems with incorrect timer
+diff --git a/include/linux/interrupt.h b/include/linux/interrupt.h
+index ee2dd5349697d1..dfca2251b911f5 100644
+--- a/include/linux/interrupt.h
++++ b/include/linux/interrupt.h
+@@ -513,6 +513,9 @@ extern int irq_set_irqchip_state(unsigned int irq, enum irqchip_irq_state which,
+ #ifdef CONFIG_IRQ_FORCED_THREADING
+ # ifdef CONFIG_PREEMPT_RT
+ #  define force_irqthreads()	(true)
++# elif defined(CONFIG_FORCE_IRQ_THREADING)
++DECLARE_STATIC_KEY_TRUE(force_irqthreads_key);
++#  define force_irqthreads()	(static_branch_likely(&force_irqthreads_key))
+ # else
+ DECLARE_STATIC_KEY_FALSE(force_irqthreads_key);
+ #  define force_irqthreads()	(static_branch_unlikely(&force_irqthreads_key))
+diff --git a/kernel/irq/Kconfig b/kernel/irq/Kconfig
+index 6923f37eaab400..d15390a30aad8a 100644
+--- a/kernel/irq/Kconfig
++++ b/kernel/irq/Kconfig
+@@ -106,6 +106,23 @@ config GENERIC_IRQ_STAT_SNAPSHOT
+ config IRQ_FORCED_THREADING
+        bool
+ 
++config FORCE_IRQ_THREADING
++	bool "Make IRQ threading compulsory"
++	depends on IRQ_FORCED_THREADING
++	default n
++	help
++
++	  Make IRQ threading mandatory for any IRQ handlers that support it
++	  instead of being optional and requiring the threadirqs kernel
++	  parameter. Instead they can be optionally disabled with the
++	  nothreadirqs kernel parameter.
++
++	  Enabling this may expose bugs in some drivers and prevent some
++	  systems from booting.
++
++	  Enable if you are building for a desktop or low latency system,
++	  otherwise say N.
++
+ config SPARSE_IRQ
+ 	bool "Support sparse irq numbering" if MAY_HAVE_SPARSE_IRQ
+ 	help
+diff --git a/kernel/irq/manage.c b/kernel/irq/manage.c
+index ec3ecb0e48cece..f6df1e856d1490 100644
+--- a/kernel/irq/manage.c
++++ b/kernel/irq/manage.c
+@@ -26,7 +26,18 @@
+ #include "internals.h"
+ 
+ #if defined(CONFIG_IRQ_FORCED_THREADING) && !defined(CONFIG_PREEMPT_RT)
++#ifdef CONFIG_FORCE_IRQ_THREADING
++DEFINE_STATIC_KEY_TRUE(force_irqthreads_key);
++#else
+ DEFINE_STATIC_KEY_FALSE(force_irqthreads_key);
++#endif
++
++static int __init setup_noforced_irqthreads(char *arg)
++{
++	static_branch_disable(&force_irqthreads_key);
++	return 0;
++}
++early_param("nothreadirqs", setup_noforced_irqthreads);
+ 
+ static int __init setup_forced_irqthreads(char *arg)
+ {
+
+From 2af9edbc49115c2f3b0baeadb24ab89042dbd210 Mon Sep 17 00:00:00 2001
+From: Steven Barrett <steven@liquorix.net>
+Date: Sat, 5 Mar 2022 11:37:14 -0600
+Subject: [PATCH 15/16] ZEN: INTERACTIVE: mm: Disable unevictable compaction
+
+This option is already disabled when CONFIG_PREEMPT_RT is enabled, lets
+turn it off when CONFIG_ZEN_INTERACTIVE is set as well.
+
+[TkG: Use CONFIG_ZENIFY and keep the patch independent of the Glitched Base Kconfig help.]
+---
+ mm/Kconfig | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/mm/Kconfig b/mm/Kconfig
+index afff1b25b54387..f3ae577fbdd010 100644
+--- a/mm/Kconfig
++++ b/mm/Kconfig
+@@ -652,7 +652,7 @@ config COMPACTION
+ config COMPACT_UNEVICTABLE_DEFAULT
+ 	int
+ 	depends on COMPACTION
+-	default 0 if PREEMPT_RT
++	default 0 if PREEMPT_RT || ZENIFY
+ 	default 1
+ 
+ #
+
+From 753a56fe8d8b703c2ab62468d1553dd569d18249 Mon Sep 17 00:00:00 2001
+From: Steven Barrett <steven@liquorix.net>
+Date: Wed, 16 Dec 2026 16:27:02 -0600
+Subject: [PATCH 16/16] ZEN: INTERACTIVE: Give tasks no timer slack by default
+
+A task that sleeps with a timeout has a timer slack.  The kernel can
+end the sleep later than the timeout by as much as the slack, so that
+timers that are close together share one interrupt.  The first task has
+a slack of 50 us, and each task gets the value from its parent.  On a
+desktop, the slack saves few interrupts.  It delays a thread that paces
+frames or audio with a timer.
+
+Set the slack of the first task to 0 when CONFIG_ZEN_INTERACTIVE is
+set.  Add the default_timer_slack_ns= boot parameter, which sets the
+slack of the first task, so that a user can get the 50 us back without
+a new build.
+
+The cost is power.  A system that has many timers close together gets
+more interrupts while it is idle.  A task can still set its own slack
+with prctl(PR_SET_TIMERSLACK).
+
+Signed-off-by: Steven Barrett <steven@liquorix.net>
+
+[TkG: Use CONFIG_ZENIFY and keep the patch independent of the Glitched Base Kconfig help.]
+---
+ Documentation/admin-guide/kernel-parameters.txt | 11 +++++++++++
+ init/init_task.c                                | 10 ++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/Documentation/admin-guide/kernel-parameters.txt b/Documentation/admin-guide/kernel-parameters.txt
+index 2e6d7d0dd5da8f..d0df6d6707230f 100644
+--- a/Documentation/admin-guide/kernel-parameters.txt
++++ b/Documentation/admin-guide/kernel-parameters.txt
+@@ -1224,6 +1224,17 @@ Kernel parameters
+ 			Documentation/admin-guide/mm/hugetlbpage.rst.
+ 			Format: size[KMG]
+ 
++	default_timer_slack_ns=
++			[KNL] The timer slack of the first task, in
++			nanoseconds.  Each task gets the value from its
++			parent, so this is the default for all tasks.  The
++			kernel can end a sleep with a timeout later by this
++			time, so that timers that are close together share
++			one interrupt.  A task can set its own value with
++			prctl(PR_SET_TIMERSLACK).
++			Format: <integer>
++			Default: 50000, or 0 with CONFIG_ZENIFY=y
++
+ 	deferred_probe_timeout=
+ 			[KNL] Debugging option to set a timeout in seconds for
+ 			deferred probe to give up waiting on dependencies to
+diff --git a/init/init_task.c b/init/init_task.c
+index ce7c2b07d855d2..423b64a289adff 100644
+--- a/init/init_task.c
++++ b/init/init_task.c
+@@ -182,7 +182,11 @@ struct task_struct init_task __aligned(L1_CACHE_BYTES) = {
+ 	INIT_CPU_TIMERS(init_task)
+ 	.pi_lock	= __RAW_SPIN_LOCK_UNLOCKED(init_task.pi_lock),
+ 	.blocked_lock	= __RAW_SPIN_LOCK_UNLOCKED(init_task.blocked_lock),
++#ifdef CONFIG_ZENIFY
++	.timer_slack_ns = 0,
++#else
+ 	.timer_slack_ns = 50000, /* 50 usec default slack */
++#endif
+ 	.thread_pid	= &init_struct_pid,
+ 	.thread_node	= LIST_HEAD_INIT(init_signals.thread_head),
+ #ifdef CONFIG_AUDIT
+@@ -270,6 +274,12 @@ struct task_struct init_task __aligned(L1_CACHE_BYTES) = {
+ };
+ EXPORT_SYMBOL(init_task);
+ 
++static int __init default_timer_slack_setup(char *str)
++{
++	return !kstrtou64(str, 0, &init_task.timer_slack_ns);
++}
++__setup("default_timer_slack_ns=", default_timer_slack_setup);
++
+ /*
+  * Initial thread structure. Alignment of this is handled by a special
+  * linker map entry.
